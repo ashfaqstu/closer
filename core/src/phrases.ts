@@ -12,6 +12,8 @@
  * - Names are fingerspelled, never turned into an invented lexical sign.
  */
 
+import { PathSpec } from './signPath';
+
 export type ReviewStatus = 'unreviewed' | 'reviewed' | 'rejected';
 
 /** One parameter of a sign, shown as a chip on the sign card. */
@@ -40,6 +42,8 @@ export interface PhraseCard {
     face: SignParameter;
   };
   media: { kind: 'video' | 'animation' | 'none'; src: string | null };
+  /** Sign Path: body start point and movement, aimed at the partner when directional. */
+  path?: PathSpec;
   review: { status: ReviewStatus; reviewer?: string; date?: string; notes?: string };
   /** If true, the card is followed by a fingerspelled name (e.g. "my name is ..."). */
   takesName?: boolean;

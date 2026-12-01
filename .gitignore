@@ -21,3 +21,8 @@ Thumbs.db
 # Secrets
 .env
 .env.*
+
+# Local agent wiring (machine-specific symlinks / settings)
+.claude/skills/
+.claude/settings.local.json
+agent/

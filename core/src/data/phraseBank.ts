@@ -32,6 +32,7 @@ export const PHRASE_BANK: PhraseBank = {
         face: { label: 'Friendly, eyebrows relaxed', glyph: '🙂' },
       },
       media: { kind: 'none', src: null },
+      path: { start: 'forehead', movement: 'arc_toward', towardPartner: true },
       review: DRAFT,
     },
     {
@@ -48,6 +49,7 @@ export const PHRASE_BANK: PhraseBank = {
         face: { label: 'Warm smile', glyph: '😊' },
       },
       media: { kind: 'none', src: null },
+      path: { start: 'chin', movement: 'arc_toward', towardPartner: true },
       review: DRAFT,
     },
     {
@@ -64,6 +66,7 @@ export const PHRASE_BANK: PhraseBank = {
         face: { label: 'Polite, slight smile', glyph: '🙂' },
       },
       media: { kind: 'none', src: null },
+      path: { start: 'chest', movement: 'circle', towardPartner: false },
       review: DRAFT,
     },
     {
@@ -80,6 +83,7 @@ export const PHRASE_BANK: PhraseBank = {
         face: { label: 'Eyebrows up — it is a yes/no question', glyph: '🤨' },
       },
       media: { kind: 'none', src: null },
+      path: { start: 'neutral', movement: 'lift', towardPartner: false },
       review: DRAFT,
     },
     {
@@ -96,6 +100,7 @@ export const PHRASE_BANK: PhraseBank = {
         face: { label: 'Eyebrows up, asking', glyph: '🤨' },
       },
       media: { kind: 'none', src: null },
+      path: { start: 'neutral', movement: 'arc_into_palm', towardPartner: false },
       review: DRAFT,
     },
     {
@@ -112,6 +117,7 @@ export const PHRASE_BANK: PhraseBank = {
         face: { label: 'Relaxed, slow mouth', glyph: '😌' },
       },
       media: { kind: 'none', src: null },
+      path: { start: 'neutral', movement: 'lift', towardPartner: false },
       review: DRAFT,
     },
     {
@@ -128,6 +134,7 @@ export const PHRASE_BANK: PhraseBank = {
         face: { label: 'Smile', glyph: '😊' },
       },
       media: { kind: 'none', src: null },
+      path: { start: 'neutral', movement: 'arc_toward', towardPartner: true },
       review: DRAFT,
     },
     {
@@ -145,6 +152,7 @@ export const PHRASE_BANK: PhraseBank = {
         face: { label: 'Neutral, then spell clearly', glyph: '🙂' },
       },
       media: { kind: 'none', src: null },
+      path: { start: 'chest', movement: 'nod', towardPartner: false },
       review: DRAFT,
     },
     {
@@ -161,6 +169,7 @@ export const PHRASE_BANK: PhraseBank = {
         face: { label: 'Nod with it', glyph: '😀' },
       },
       media: { kind: 'none', src: null },
+      path: { start: 'shoulder', movement: 'nod', towardPartner: false },
       review: DRAFT,
     },
     {
@@ -177,6 +186,7 @@ export const PHRASE_BANK: PhraseBank = {
         face: { label: 'Small head shake', glyph: '🙅' },
       },
       media: { kind: 'none', src: null },
+      path: { start: 'shoulder', movement: 'snap', towardPartner: false },
       review: DRAFT,
     },
     {
@@ -193,6 +203,7 @@ export const PHRASE_BANK: PhraseBank = {
         face: { label: 'Apologetic', glyph: '😔' },
       },
       media: { kind: 'none', src: null },
+      path: { start: 'chest', movement: 'circle', towardPartner: false },
       review: DRAFT,
     },
     {
@@ -209,6 +220,7 @@ export const PHRASE_BANK: PhraseBank = {
         face: { label: 'Eyebrows up — it is a yes/no question', glyph: '🤨' },
       },
       media: { kind: 'none', src: null },
+      path: { start: 'forehead', movement: 'flick_up', towardPartner: false },
       review: DRAFT,
     },
     {
@@ -225,6 +237,7 @@ export const PHRASE_BANK: PhraseBank = {
         face: { label: 'Smile', glyph: '😊' },
       },
       media: { kind: 'none', src: null },
+      path: { start: 'shoulder', movement: 'fold', towardPartner: true },
       review: DRAFT,
     },
   ],
