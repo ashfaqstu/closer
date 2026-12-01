@@ -5,8 +5,9 @@
 1. ✅ Lens Studio 5.25.1 is installed, and the SPECS Base Template project is committed at the repo root (`closer.esproj`).
 2. In Lens Studio, choose **File > Open Project** → `Desktop\New folder\closer\closer.esproj`. This is the repo copy, *not* `closer-tmp`. Leave it open.
 3. Check *AI Assistant > AI Model Context Protocol (MCP) > Configure Server* says **Server running**. You can delete `closer-tmp` afterwards.
-5. In Lens Studio choose **File > Show Project in Terminal**, run `claude`, trust the folder, and choose **"Use this and all future MCP servers in this project"**.
-6. Check `/mcp` shows `lens-studio` connected and `/plugin` lists `ls-clad` (already installed at user scope).
+4. In Lens Studio choose **File > Show Project in Terminal**, run `claude`, trust the folder, and choose **"Use this and all future MCP servers in this project"**.
+   ⚠ Claude must start **inside `closer\`**, not `Desktop\New folder`. On 1 Dec a session started one folder up and saw neither the `lens-studio` MCP (`closer\.mcp.json`) nor the `plan-lens` skill (`closer\.claude\skills\`). Only the user-scope CLAD plugin loaded.
+5. Check `/mcp` shows `lens-studio` connected and `/plugin` lists `ls-clad` (already installed at user scope).
 
 ## Then paste this prompt
 
