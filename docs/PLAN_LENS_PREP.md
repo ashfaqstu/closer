@@ -13,6 +13,8 @@ A two-way communication aid for a hearing SPECS wearer and a Deaf ASL signer. Sc
 - Introductions. You say your name, a sign card and Ghost Hands help you sign it. The partner fingerspells their name, letters appear beside them, you confirm and sign it back.
 - Why glasses: you look at the partner, not a phone. Your **hands stay free to sign**. The hand guide sits where your own hands are.
 
+**2b. Your chosen wow: Sign Path to Partner.** When a sign card appears, a glow marks where the sign starts on your body and a light arc traces the movement. For signs like THANK-YOU, the arc ends at your partner, because the sign is addressed to them. Mention it when the skill asks what you see at the best moment.
+
 **3. Product or overlay.** It's an overlay that would recognise something real (the partner's fingerspelling). Preview can't recognise real things, so you'll be asked for a **stand-in**. Options you might describe:
 - A simulated partner marker at about 1.2 m with a pinchable "Partner signs" button that plays a scripted name with one unclear letter, clearly labelled DEMO.
 - Speech may not work in preview, so quick-phrase buttons do the same job.

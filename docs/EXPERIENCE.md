@@ -97,7 +97,14 @@ Every output has to be **useful first**. The visual flair is there to make it mo
 - Reference loop of a Deaf signer (once reviewed and recorded). Until then the card says *"Reference clip pending review"*.
 - Badges: **DEMO/LIVE**, plus **UNREVIEWED** in amber with an icon and text, never colour alone.
 
-**② Ghost Hands (at the wearer's real hand position, about 45 cm, first-person)**
+**★ Sign Path to Partner: the chosen "wow" (decided 1 Dec)**
+- The Deaf partner can't see the glasses, so Closer improves the *wearer's own signing*. When a card appears, a soft **glow lights the start point on your body** (chin for THANK-YOU, forehead for HELLO, chest for PLEASE). A **luminous comet traces the movement** through real space.
+- For **directional signs** (THANK-YOU, HELLO, NICE-TO-MEET-YOU, BYE), the arc **ends at your actual partner**, with a faint dashed aim line to their chest. You sign *to her*, not into the air. Non-directional signs (PLEASE, SORRY, YES) stay on your body.
+- The comet loops twice, then rests as a faint trail until you pinch **Got it** or the turn changes. Reach is capped at arm length (38 cm).
+- In preview, the partner is the Scripted Partner marker at about 120 cm, so the arc visibly bends toward it as you walk around (WASD). This is fully showable without glasses.
+- Code: `core/src/signPath.ts` (`buildSignPath(card.path, headPose, partnerHeadPos)`), tested for direction, reach cap and every card.
+
+**② Ghost Hands (stretch; handshape glyph tiles first) (at the wearer's real hand position, about 45 cm, first-person)**
 - Translucent luminous hands show each fingerspelled letter **from your own point of view** (back of the hand toward you, as you see your own hand when you sign). That removes the left/right mirroring you get when copying someone facing you. *Design hypothesis, to be validated with signers.*
 - A step dot strip `R • A • F • I` under the hands with the current letter lit. Double letters show a small bounce arrow, and J/Z show a motion trail.
 - Fallback (tier 4a): **handshape glyph tiles** (line-art letter handshapes) when no 3D rig is ready.

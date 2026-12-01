@@ -49,8 +49,9 @@ Why: many ASL signs carry **direction**. THANK-YOU, HELLO and NICE-TO-MEET-YOU m
 
 - **Coding agent:** Claude Code 2.1.332 was already installed.
 - **Lens Studio 5.25.1** (released 30 Nov 2026), downloaded from lensstudio.com/download after we accepted its licence agreement. CLAD needs 5.25 or later. *(The installer step is recorded below once it completes.)*
-- **CLAD** (`ls-clad` from `lens-studio-devs/ls-extensions`) adds 6 agents and 50+ skills. *(Pending.)*
-- **Devpost skill pack** (`challengepost/learn-specs`) adds `plan-lens`. *(Pending.)*
+- **CLAD** `ls-clad` **1.1.0** installed into Claude Code (user scope) from Snap's official marketplace `lens-studio-devs/ls-extensions`. Its inventory: **74 skills, 31 agents, 1 hook**, about 10.8k tokens always loaded. The skills we expect to lean on: `specs-experience-builder` (build from the brief), `specs-build-ui`, `vfx-graph` (the Sign Path comet), `specs-asr`, `build-sfx` (earcons), `build-mesh` (partner marker), `specs-leaf-write-scenarios` / `specs-leaf-run-in-preview` / `live-lens-tester` (tests), `verify-preview`, `preview-inspection`.
+- **Devpost skill pack** installed at the repo root (`.agents/skills/plan-lens`, pinned in `skills-lock.json` at commit `5d8bc08`).
+- **Still to do by hand:** finish the Lens Studio install, create the SPECS Base Template project, then start a new Claude Code session *in the project folder* so the `lens-studio` MCP connects.
 
 ---
 
@@ -63,3 +64,5 @@ Every time a Snap or Devpost tool does real work, it gets a row here. These numb
 | 1 Dec | Devpost rules + skill pack repo | Read in full | 6 spec decisions changed | COMPETITION.md |
 | 1 Dec | Vitest (core) | 62 tests for the conversation brain and Sign Path | 62/62 pass | `npm run check` |
 | 1 Dec | Lens Studio download | Official 5.25.1 Windows installer | *pending* | — |
+| 1 Dec | CLAD plugin | Installed `ls-clad@ls-extensions` 1.1.0 | 74 skills, 31 agents available | `claude plugin details ls-clad@ls-extensions` |
+| 1 Dec | Devpost skill pack | `npx skills add challengepost/learn-specs --all -y` | `plan-lens` installed | `skills-lock.json` |

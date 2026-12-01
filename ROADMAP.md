@@ -60,7 +60,9 @@ Owners: **You** = only you can do it (accounts, interview, recording). **Agent +
 
 ## Day 2: the output layer (the "wow" that's also useful)
 
-### T4 · Output A: Sign Card + Ghost Hands — *Agent + CLAD*
+### T4 · Output A: Sign Card + **Sign Path to Partner** (chosen wow) + Ghost Hands — *Agent + CLAD*
+- [ ] **Sign Path, must have:** start-point glow on the body, comet along `buildSignPath()` points, arc ending at the partner marker for directional cards, dashed aim line. Loop ×2, then rest. Rebuild the path when the head moves (`/specs-build-ui`, `/vfx-graph` for the comet trail).
+- [ ] LEAF: pinch the "Thank you" chip → the path end lies within 5° of the direction to the partner marker.
 - [ ] **Sign Card** per [EXPERIENCE.md §3①](docs/EXPERIENCE.md): English, GLOSS, five parameter chips with the **face/NMM chip**, DEMO/UNREVIEWED badges, and "reference clip pending review".
 - [ ] **4a, must have:** handshape **glyph tiles** for fingerspelled names (line art, our own or CLAD-generated), stepping with `spell()` dwell times.
 - [ ] **4b, stretch:** **3D Ghost Hands** at the wearer's hand position, first-person, translucent with a luminous rim. Bounce for double letters, trail for J/Z.
