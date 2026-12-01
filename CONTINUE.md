@@ -7,13 +7,13 @@ Deadline **7 Dec 2026, 5 PM ET**. Live Review **3 Dec, 12 PM ET** (post a WIP cl
 - ✅ T1 core: 62/62 tests (`cd core && npm run check`). Chosen wow: Sign Path to Partner.
 - ✅ Toolchain verified by CLAD's router gate through the MCP: Lens Studio 5.25.1.26112106, the repo's `closer.esproj` open, target Spectacles, packages **InteractionKit / UIKit / Motion 4.0** (new names, not legacy `Spectacles*`).
 - ⚠ **Not signed in** to Lens Studio for SPECS. ASR, Remote Service Gateway and AI-generated assets need it.
-- ⚠ The `plan-lens` skill files (`.agents/skills/plan-lens/`) were deleted from disk (cause unknown). They're still in git, and `.claude/skills/plan-lens` is a symlink to them, so the skill doesn't load until they're restored.
+- ✅ `plan-lens` skill restored (files were deleted from disk, cause unknown; now also a plain copy in `.claude/skills/`).
 - ⏳ Next: T2 plan-lens interview (yours), then T3→T6 build.
 - ⚠ Before submitting: invite testing@devpost.com and jholmes@devpost.com to the private repo.
 
 ## Do these by hand first
 
-1. In this Claude session or a terminal at `closer\`, run: `git checkout -- .agents` (restores plan-lens).
+1. ✅ Done: `.agents` restored. `.claude/skills/plan-lens` is now a plain local copy (gitignored) instead of the junction, which had stopped resolving. If `plan-lens` ever goes missing again, re-copy `.agents/skills/plan-lens` there.
 2. In Lens Studio, sign in from the profile menu (top-right) with your SPECS account. Keep `closer\closer.esproj` open.
 3. Start Claude **inside `closer\`** (*File > Show Project in Terminal* → `claude`). Check that `/mcp` shows `lens-studio` and that `plan-lens` is in the skill list.
 
