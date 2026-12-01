@@ -54,6 +54,14 @@ Why: many ASL signs carry **direction**. THANK-YOU, HELLO and NICE-TO-MEET-YOU m
 - **Lens Studio 5.25.1** installed. The SPECS **Base Template** was created and copied into the repo root (commit `ca58592`). Lens Studio wrote its own `AGENTS.md` for coding agents, and its conventions (centimetres, camera facing −Z) matched what `signPath.ts` already assumed, so no changes were needed.
 - **Next:** open the project from the repo in Lens Studio, then start Claude Code from *File > Show Project in Terminal* so the `lens-studio` MCP connects.
 
+## Chapter 6: Checking the toolchain end to end (1 Dec, session 2)
+
+Before planning, we checked that the whole chain works from the agent's side. CLAD's `lens-studio-router` ran its environment gate through the Lens Studio MCP. It confirmed that Lens Studio **5.25.1.26112106** is running with **our repo's `closer.esproj`** open, that the target is **Spectacles**, and that the project has the **4.0** packages (InteractionKit, UIKit, Motion, plus one more). The 4.0 package names matter because CLAD has to use the new names, not the legacy `Spectacles…` ones. The core is still green at 62/62.
+
+Two things to fix before building: Lens Studio reports **not signed in** for SPECS (needed for ASR, Remote Service Gateway and AI-generated assets), and the `plan-lens` skill files had disappeared from disk (they are still in git), so the skill didn't load.
+
+**Evidence:** router gate output in the session log, `npm run check` 62/62.
+
 ---
 
 ## Tool usage log
@@ -69,3 +77,6 @@ Every time a Snap or Devpost tool does real work, it gets a row here. These numb
 | 1 Dec | Lens Studio MCP | `lens-studio` server connected to Claude Code from the project folder | 42 tools available | [mcp-connected.png](evidence/mcp-connected.png) |
 | 1 Dec | CLAD plugin | Installed `ls-clad@ls-extensions` 1.1.0 | 74 skills, 31 agents available | `claude plugin details ls-clad@ls-extensions` |
 | 1 Dec | Devpost skill pack | `npx skills add challengepost/learn-specs --all -y` | `plan-lens` installed | `skills-lock.json` |
+| 1 Dec | CLAD `lens-studio-router` (gate) | Environment gate via MCP `ExecuteEditorCode` (gate-diagnose) | LS 5.25.1.26112106, project matched, target Spectacles, signed in: no | session log |
+| 1 Dec | Lens Studio MCP `ListInstalledPackagesTool` | Listed project packages | 4 packages, all v4.0.0 (InteractionKit, UIKit, Motion, 1 unnamed) | session log |
+| 1 Dec | Vitest (core) | Re-run before planning | 62/62 pass | `npm run check` |
