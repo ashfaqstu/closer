@@ -1,0 +1,231 @@
+/**
+ * Seed phrase bank for the first prototype (ASL only).
+ *
+ * IMPORTANT: every card below is a DRAFT written for a reviewer to check.
+ * review.status stays 'unreviewed' until a fluent Deaf ASL signer has watched
+ * the reference media and approved the card (spec §04 "Language rules").
+ * Outside demo mode, the resolver refuses unreviewed cards.
+ *
+ * Parameter text describes the citation form a learner would see; it is not a
+ * substitute for the reviewed reference clip in media.src.
+ */
+
+import { PhraseBank } from '../phrases';
+
+const DRAFT = { status: 'unreviewed' as const, notes: 'Draft description; needs Deaf ASL reviewer sign-off and a reference clip.' };
+
+export const PHRASE_BANK: PhraseBank = {
+  version: 1,
+  language: 'ASL',
+  phrases: [
+    {
+      id: 'hello',
+      english: 'hello',
+      aliases: ['hi', 'hey', 'hi there', 'hello there'],
+      gloss: 'HELLO',
+      category: 'greeting',
+      parameters: {
+        handshape: { label: 'Flat hand (B)', glyph: '✋' },
+        location: { label: 'Side of forehead', glyph: '🫡' },
+        movement: { label: 'Out and away, like a salute', glyph: '↗' },
+        palm: { label: 'Palm out', glyph: '🫸' },
+        face: { label: 'Friendly, eyebrows relaxed', glyph: '🙂' },
+      },
+      media: { kind: 'none', src: null },
+      review: DRAFT,
+    },
+    {
+      id: 'thank-you',
+      english: 'thank you',
+      aliases: ['thanks', 'thank you so much', 'thanks a lot', 'thank you very much'],
+      gloss: 'THANK-YOU',
+      category: 'courtesy',
+      parameters: {
+        handshape: { label: 'Flat hand (B)', glyph: '✋' },
+        location: { label: 'Fingertips at chin', glyph: '👄' },
+        movement: { label: 'Forward and down toward them', glyph: '↘' },
+        palm: { label: 'Palm in, ending palm up', glyph: '🫴' },
+        face: { label: 'Warm smile', glyph: '😊' },
+      },
+      media: { kind: 'none', src: null },
+      review: DRAFT,
+    },
+    {
+      id: 'please',
+      english: 'please',
+      aliases: [],
+      gloss: 'PLEASE',
+      category: 'courtesy',
+      parameters: {
+        handshape: { label: 'Flat hand (B)', glyph: '✋' },
+        location: { label: 'Center of chest', glyph: '🫀' },
+        movement: { label: 'Small circle on chest', glyph: '🔄' },
+        palm: { label: 'Palm against chest', glyph: '🫳' },
+        face: { label: 'Polite, slight smile', glyph: '🙂' },
+      },
+      media: { kind: 'none', src: null },
+      review: DRAFT,
+    },
+    {
+      id: 'help',
+      english: 'can you help me',
+      aliases: ['help', 'help me', 'i need help', 'could you help me'],
+      gloss: 'HELP ME? (yes/no question)',
+      category: 'request',
+      parameters: {
+        handshape: { label: 'Thumb-up fist (A) on flat palm', glyph: '👍' },
+        location: { label: 'In front of chest', glyph: '🫀' },
+        movement: { label: 'Both hands lift together', glyph: '⬆' },
+        palm: { label: 'Base palm up', glyph: '🫴' },
+        face: { label: 'Eyebrows up — it is a yes/no question', glyph: '🤨' },
+      },
+      media: { kind: 'none', src: null },
+      review: DRAFT,
+    },
+    {
+      id: 'please-repeat',
+      english: 'please repeat',
+      aliases: ['again please', 'can you repeat that', 'say that again', 'one more time', 'repeat please', 'sorry again'],
+      gloss: 'AGAIN PLEASE',
+      category: 'repair',
+      parameters: {
+        handshape: { label: 'Bent hand into flat palm', glyph: '🤚' },
+        location: { label: 'In front of body', glyph: '🫀' },
+        movement: { label: 'Arc over and land in the palm', glyph: '⤵' },
+        palm: { label: 'Base palm up', glyph: '🫴' },
+        face: { label: 'Eyebrows up, asking', glyph: '🤨' },
+      },
+      media: { kind: 'none', src: null },
+      review: DRAFT,
+    },
+    {
+      id: 'slow-down',
+      english: 'please sign slowly',
+      aliases: ['slow down', 'slower please', 'can you sign slower', 'sign slowly'],
+      gloss: 'SLOW PLEASE',
+      category: 'repair',
+      parameters: {
+        handshape: { label: 'Flat hand over back of other hand', glyph: '✋' },
+        location: { label: 'In front of body', glyph: '🫀' },
+        movement: { label: 'Slide slowly up the back of the hand', glyph: '🐢' },
+        palm: { label: 'Palm down', glyph: '🫳' },
+        face: { label: 'Relaxed, slow mouth', glyph: '😌' },
+      },
+      media: { kind: 'none', src: null },
+      review: DRAFT,
+    },
+    {
+      id: 'nice-to-meet-you',
+      english: 'nice to meet you',
+      aliases: ['nice meeting you', 'pleased to meet you', 'good to meet you'],
+      gloss: 'NICE MEET YOU',
+      category: 'greeting',
+      parameters: {
+        handshape: { label: 'Flat hands, then index fingers up', glyph: '☝' },
+        location: { label: 'In front of chest', glyph: '🫀' },
+        movement: { label: 'Slide palm, then index hands meet', glyph: '🤝' },
+        palm: { label: 'Palms facing each other to meet', glyph: '🫱' },
+        face: { label: 'Smile', glyph: '😊' },
+      },
+      media: { kind: 'none', src: null },
+      review: DRAFT,
+    },
+    {
+      id: 'my-name',
+      english: 'my name is',
+      aliases: [],
+      gloss: 'MY NAME + fingerspelled name',
+      category: 'introduction',
+      takesName: true,
+      parameters: {
+        handshape: { label: 'Flat hand, then two fingers (H)', glyph: '✌' },
+        location: { label: 'Chest, then in front of body', glyph: '🫀' },
+        movement: { label: 'Touch chest; H fingers tap twice', glyph: '👆' },
+        palm: { label: 'Palm in, then palms sideways', glyph: '🫱' },
+        face: { label: 'Neutral, then spell clearly', glyph: '🙂' },
+      },
+      media: { kind: 'none', src: null },
+      review: DRAFT,
+    },
+    {
+      id: 'yes',
+      english: 'yes',
+      aliases: ['yeah', 'yep', 'correct', 'that is right'],
+      gloss: 'YES',
+      category: 'answer',
+      parameters: {
+        handshape: { label: 'Fist (S)', glyph: '✊' },
+        location: { label: 'In front of shoulder', glyph: '💪' },
+        movement: { label: 'Nod the fist up and down', glyph: '↕' },
+        palm: { label: 'Palm out', glyph: '🫸' },
+        face: { label: 'Nod with it', glyph: '😀' },
+      },
+      media: { kind: 'none', src: null },
+      review: DRAFT,
+    },
+    {
+      id: 'no',
+      english: 'no',
+      aliases: ['nope', 'not really'],
+      gloss: 'NO',
+      category: 'answer',
+      parameters: {
+        handshape: { label: 'Index + middle snap to thumb', glyph: '🤏' },
+        location: { label: 'In front of shoulder', glyph: '💪' },
+        movement: { label: 'Close fingers onto thumb', glyph: '✂' },
+        palm: { label: 'Palm out/down', glyph: '🫳' },
+        face: { label: 'Small head shake', glyph: '🙅' },
+      },
+      media: { kind: 'none', src: null },
+      review: DRAFT,
+    },
+    {
+      id: 'sorry',
+      english: 'sorry',
+      aliases: ['i am sorry', 'my apologies', 'my bad'],
+      gloss: 'SORRY',
+      category: 'courtesy',
+      parameters: {
+        handshape: { label: 'Fist (A)', glyph: '✊' },
+        location: { label: 'Center of chest', glyph: '🫀' },
+        movement: { label: 'Circle on chest', glyph: '🔄' },
+        palm: { label: 'Palm against chest', glyph: '🫳' },
+        face: { label: 'Apologetic', glyph: '😔' },
+      },
+      media: { kind: 'none', src: null },
+      review: DRAFT,
+    },
+    {
+      id: 'understand-question',
+      english: 'do you understand',
+      aliases: ['understand', 'does that make sense', 'got it'],
+      gloss: 'UNDERSTAND YOU? (yes/no question)',
+      category: 'repair',
+      parameters: {
+        handshape: { label: 'Fist, index flicks up', glyph: '☝' },
+        location: { label: 'Beside forehead', glyph: '🧠' },
+        movement: { label: 'Index flicks up', glyph: '⬆' },
+        palm: { label: 'Palm toward you', glyph: '🫲' },
+        face: { label: 'Eyebrows up — it is a yes/no question', glyph: '🤨' },
+      },
+      media: { kind: 'none', src: null },
+      review: DRAFT,
+    },
+    {
+      id: 'goodbye',
+      english: 'goodbye',
+      aliases: ['bye', 'see you', 'see you later', 'bye bye'],
+      gloss: 'BYE',
+      category: 'greeting',
+      parameters: {
+        handshape: { label: 'Open hand folding down', glyph: '👋' },
+        location: { label: 'Beside shoulder', glyph: '💪' },
+        movement: { label: 'Fingers fold down together', glyph: '👋' },
+        palm: { label: 'Palm out', glyph: '🫸' },
+        face: { label: 'Smile', glyph: '😊' },
+      },
+      media: { kind: 'none', src: null },
+      review: DRAFT,
+    },
+  ],
+};

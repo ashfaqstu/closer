@@ -1,0 +1,23 @@
+# Node
+node_modules/
+coverage/
+*.log
+
+# Lens Studio (generated per machine)
+Cache/
+*.lspkg.tmp
+
+# Synced copy of core/src; regenerate with `cd core && npm run sync:lens`.
+# Kept out of git so the tested source in core/ is the single source of truth.
+# Remove this line if CLAD needs the synced files committed for judges.
+Assets/Scripts/CloserCore/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Secrets
+.env
+.env.*

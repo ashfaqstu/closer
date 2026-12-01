@@ -1,0 +1,19 @@
+{
+  "name": "closer-core",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Platform-agnostic conversation brain for the Closer Spectacles Lens: session, consent, phrase resolver, letter buffer, fingerspelling.",
+  "license": "UNLICENSED",
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "tsc --noEmit",
+    "check": "npm run typecheck && npm run test",
+    "sync:lens": "node scripts/sync-to-lens.mjs"
+  },
+  "devDependencies": {
+    "typescript": "^5.6.0",
+    "vitest": "^2.1.0"
+  }
+}

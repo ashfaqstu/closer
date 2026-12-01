@@ -1,0 +1,7 @@
+* text=auto eol=lf
+*.pdf binary
+*.png binary
+*.jpg binary
+*.glb binary
+*.mp4 binary
+* !text !filter !merge !diff
