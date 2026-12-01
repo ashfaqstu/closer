@@ -66,6 +66,6 @@ Every time a Snap or Devpost tool does real work, it gets a row here. These numb
 | 1 Dec | Vitest (core) | 62 tests for the conversation brain and Sign Path | 62/62 pass | `npm run check` |
 | 1 Dec | Lens Studio 5.25.1 | Installed (build 26112106); SPECS → Base Template project created | Interaction Kit, UI Kit, Motion, Icons packages; targetPlatform Spectacles | `closer.esproj`, commit `ca58592` |
 | 1 Dec | Lens Studio agent docs | Lens Studio generated `AGENTS.md`/`CLAUDE.md` + MCP configs for Claude Code, Codex, Cursor, VS Code | Agent gets Lens rules (cm units, −Z camera, MCP-only access) | `AGENTS.md` |
-| 1 Dec | Lens Studio MCP | `lens-studio` server connected to Claude Code from the project folder | 42 tools available | `/mcp` screenshot |
+| 1 Dec | Lens Studio MCP | `lens-studio` server connected to Claude Code from the project folder | 42 tools available | [mcp-connected.png](evidence/mcp-connected.png) |
 | 1 Dec | CLAD plugin | Installed `ls-clad@ls-extensions` 1.1.0 | 74 skills, 31 agents available | `claude plugin details ls-clad@ls-extensions` |
 | 1 Dec | Devpost skill pack | `npx skills add challengepost/learn-specs --all -y` | `plan-lens` installed | `skills-lock.json` |
