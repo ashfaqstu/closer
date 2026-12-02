@@ -87,6 +87,19 @@ Lens Studio had closed after the last LEAF run; CLAD's `ls-studio-recover` relau
 
 **Evidence:** compile log "TypeScript compilation succeeded!" and `[Closer] ready` with no errors after each change; LEAF re-run still to do.
 
+## Chapter 9: A demo a first-time viewer can follow (3 Dec)
+
+The learner tried it and couldn't follow it: nothing said what to do, the content was spread over four places, and in the "Evening Outdoor" preview scene **the partner was 37 m away**, because it had fixed world coordinates while that scene starts the camera elsewhere. Changes:
+
+- **One console** (55 cm, 21° below eye level, 31.5 × 18 cm) holds everything you touch, and shows only what matters now: start, consent, phrase chips, the sign card, glyph tiles, partner-signs or settings.
+- **A guide line** at its top (the Now pill) says *STEP n OF 11*, what is happening and what to pinch next, and a **glowing ring** frames that button. It is derived from the snapshot, so it stays right if you go off-script.
+- **The partner and thread are placed in front of wherever you start**, and again on Start demo. **HUD controls** move the console nearer/farther and **Recenter** everything. Every pinch shows "✓ You pinched …" and clicks.
+- The Sign Path is drawn on top (light is never hidden) with a bright end marker; the partner's signing hand moves beside their face while the DEMO clip plays.
+
+Without the MCP link this pass was checked by type-check, Lens Studio's compile log, and window captures of each step, driven by a temporary `DEBUG_DRIVE` switch (empty in the committed build).
+
+**Evidence:** captures of steps 1, 3, 4, 6, 8, 10, 11 and Settings; compile log clean; LEAF re-run still to do.
+
 ---
 
 ## Tool usage log

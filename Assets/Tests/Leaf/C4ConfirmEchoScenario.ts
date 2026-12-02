@@ -17,7 +17,7 @@ export class C4ConfirmEchoScenario extends Scenario {
     // Needs MAYA in the strip (left by criterion 3). Recreate it if run alone.
     if (ui.ctrl.snapshot().spell.text !== "MAYA") {
       await ui.ensureActiveWearer();
-      await ui.pinch("PartnerSignsButton");
+      await ui.partnerSigns();
       await ui.waitFor(() => ui.ctrl.snapshot().spell.state === "unclear", 6000);
       await ui.pinch("AskRepeatButton");
       await ui.waitFor(() => ui.ctrl.snapshot().spell.text === "MAYA", 4000);

@@ -9,24 +9,28 @@ Two ways to test: **by hand** in the Preview panel (about 3 minutes), and **auto
 3. Controls in Interactive Preview: **click = pinch**. Right-drag (or hold Shift) to look around. **WASD** to walk, **Q / E** down and up.
 4. Sound: earcons play from where things are (partner, your hands, the thread). If you hear nothing, that is the preview's audio output on this PC; the Logger shows `[Closer] earcon …` lines either way.
 
-## By hand: the whole introduction (≈ 3 min)
+## By hand: just follow the guide (about 3 min)
 
-Look slightly down to see the hand zone (about 45 cm away, 22° below eye level). The partner stands 120 cm ahead and is labelled **Simulated partner — DEMO**.
+Everything you touch is on **one console** in front of you, below the partner. Its top line is the guide: **STEP n OF 11**, what is happening, and what to pinch next. A **glowing ring** marks that button. The partner (labelled *Simulated partner · DEMO*) stands about 120 cm in front of wherever you are when the Lens starts; the letters appear under their chin and the conversation thread sits at their right.
 
-| # | Do | You should see |
+**HUD controls** (just above the console): **− Nearer** / **+ Farther** move the console closer or farther (35–95 cm) so the buttons are easy to click with a mouse; **⟲ Recenter** brings the console, partner and thread back in front of you after you walk around. Every pinch shows **✓ You pinched "…"** on the guide line and plays a soft click.
+
+| Step | The guide says | You should see |
 |---|---|---|
-| 1 | Click **Start** | The consent card. The pill says "Ask first · then pinch I agree". Nothing listens yet. |
-| 2 | Click **I agree** | Five phrase chips on the right, a control row at the bottom, pill "Mic on · speak or pick a phrase". |
-| 3 | Click **Thank you** | A sign card unfolds: "Thank you", gloss THANK-YOU, five parameter chips, **DEMO** and **! UNREVIEWED** badges. A soft mint glow starts at your chin and a dotted path runs toward the partner. "You: thank you" appears in the thread (30° to your right). |
-| 4 | Press **D** to step sideways and look back | The path still ends at the partner's chest. |
-| 5 | Click **Got it** | Card and path fold away. |
-| 6 | Click **DEMO · Say "My name is Rafi"** | Card "My name is Rafi" (MY NAME + R-A-F-I). Glyph tiles replace the chips and step R → A → F → I, one handshape note each. The chips return after. |
-| 7 | Click **▶ Partner signs (DEMO clip)** (on the partner) | Turn switches to theirs. **M** then **A** appear under the partner's chin with confidence rings, then a dashed **?** tile and "? Unclear — please repeat". |
-| 8 | Wait a few seconds | Nothing is guessed: it stays on "?". |
-| 9 | Click **Ask to repeat** (beside the ? tile) | **Y**, then **A** land. The strip reads MAYA. |
-| 10 | Click **✓ Confirm** | A **MAYA ✓** chip forms (it glides into the thread if Reduce motion is off). Turn returns to you; **Sign it back** appears in the bottom row. |
-| 11 | Click **Sign it back** | Glyph tiles spell M-A-Y-A. |
-| 12 | Click **Stop & clear** | Everything disappears: card, letters, thread, tiles. Only **Start** remains. |
+| 1 | Pinch **Start demo** | The consent text. Nothing listens yet. |
+| 2 | Pinch **I agree** | Six phrase buttons and a row of controls. |
+| 3 | Try **Thank you** | A sign card: "Thank you", THANK-YOU, five parameter chips, DEMO and ! UNREVIEWED. "You: thank you" appears in the thread. |
+| 4 | Follow the glowing dots, then **Got it** | A dotted line rising from your chin toward their chest, with a bright dot where your hand should end. Press **D** to step sideways: it still ends at the partner. |
+| 5 | Pinch **Say "My name is Rafi"** (DEMO speech) | Card "My name is Rafi" (MY NAME + R-A-F-I). |
+| 6 | Fingerspell with the tiles, then **Got it** | Handshape tiles step R → A → F → I, with a note for each letter. |
+| 7 | Pinch **Their turn** | The console switches to their turn (amber). |
+| 8 | Pinch **▶ Partner signs (DEMO)** | M, then A land under their chin with confidence rings; then a dashed **?** and "? Unclear — please repeat". Nothing is guessed. |
+| 8 | Pinch **Ask to repeat** (next to the ?) | Y, then A land: MAYA. |
+| 9 | Pinch **✓ Confirm** | A MAYA ✓ chip forms; MAYA ✓ docks in the thread; it is your turn again. |
+| 10 | Pinch **Sign it back** | Handshape tiles spell M-A-Y-A. |
+| 11 | (copy the handshapes) | The guide says the introduction is done. **Stop & clear** wipes everything. |
+
+You can leave the script at any time (pick other phrases, Delete or Space a letter, switch turns); the guide always reflects the current state.
 
 Also try: **Settings** (Text S/M/L, Contrast Dim/Bright, Cards Low/Mid, Reduce motion On/Off). Turn Reduce motion **off** to see the comet loop twice along the path and letters rise from the partner's hand.
 
@@ -43,9 +47,9 @@ Also try: **Settings** (Text S/M/L, Contrast Dim/Bright, Cards Low/Mid, Reduce m
 | `c3-partner-signs` | 3. M, A, Y, A rise; one "? Unclear" until Ask to repeat | pass (2 Dec) |
 | `c4-confirm-echo` | 4. Confirm → MAYA chip, turn back; Sign it back → glyph tiles | pass (2 Dec) |
 | `c5-stop-clears` | 5. Stop clears everything | pass (2 Dec) |
-| `c6-ik-reach` | Extra: an IK arm can reach the hand-zone buttons | failed at 55 cm (2 Dec); hand zone moved to 45 cm on 3 Dec, **not yet re-run** |
+| `c6-ik-reach` | Extra: an IK arm can reach the console buttons | failed (2 Dec); console redesigned 3 Dec, **not yet re-run** |
 
-The "Last result" column is only updated from real runs. Results print in the Logger as `[LEAF] C… PASS` lines.
+The "Last result" column is only updated from real runs. All six need a re-run after the 3 Dec console redesign (C3/C4 now pinch Their turn before Partner signs, as the guide does). Results print in the Logger as `[LEAF] C… PASS` lines.
 
 ## What is simulated (say so in the video)
 

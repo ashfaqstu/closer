@@ -56,6 +56,12 @@ export class CloserLeafInteractor extends DefaultLeafInteractor {
     if (s.turn === "partner") await this.pinch("TurnToggleButton");
   }
 
+  /** Their turn, then play the DEMO partner clip (the guided flow: Their turn → Partner signs). */
+  async partnerSigns(): Promise<void> {
+    if (this.ctrl.snapshot().turn === "wearer") await this.pinch("TurnToggleButton");
+    await this.pinch("PartnerSignsButton");
+  }
+
   /** Bring the Lens back to rest (Stop & clear) if a session is running. */
   async reset(): Promise<void> {
     const s = this.ctrl.snapshot();

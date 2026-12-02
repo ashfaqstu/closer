@@ -24,7 +24,7 @@ export class C3PartnerSignsScenario extends Scenario {
     await sleep(1000);
     await ui.ensureActiveWearer();
 
-    await ui.pinch("PartnerSignsButton");
+    await ui.partnerSigns();
     expect(ui.ctrl.snapshot().turn).toBe("partner");
     expect(ui.ctrl.snapshot().capture.camera).toBe(true);
     expect(ui.isOn("LetterStripHost")).toBe(true);

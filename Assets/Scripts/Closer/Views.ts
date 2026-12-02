@@ -28,56 +28,56 @@ const PARAM_TAGS: [keyof CardParams, string][] = [
 ];
 type CardParams = { handshape: unknown; location: unknown; movement: unknown; palm: unknown; face: unknown };
 
-/** Sign card + parameter chips. Unfolds from a dot, folds back to one. */
+/**
+ * Sign card inside the console's content area (about 29 x 8.8 cm): English,
+ * gloss, DEMO / UNREVIEWED badges, and the five parameter chips in one row.
+ * Unfolds from a dot, folds back to one.
+ */
 export class SignCardView {
   readonly root: SceneObject;
+  private readonly chipsRoot: SceneObject;
   private readonly english: Text;
   private readonly gloss: Text;
   private readonly demo: Text;
   private readonly unreviewed: Text;
-  private readonly note: Text;
   private readonly chips: { tag: Text; body: Text; obj: SceneObject }[] = [];
   private shown: CardView | null = null;
   private unfold = 0;
   private target = 0;
+  /** Glyph tiles use the chip row while they play. */
+  showChips = true;
   reduceMotion = true;
 
   constructor(cardHost: SceneObject, chipsHost: SceneObject) {
     this.root = cardHost;
-    panel(cardHost, "SignCardFrame", 18, 11, { rim: withAlpha(MINT, 0.9) });
+    this.chipsRoot = chipsHost;
+    panel(cardHost, "SignCardFrame", 29, 8.8, { rim: withAlpha(MINT, 0.9), radius: 1 });
     const content = child(cardHost, "SignCardContent");
     setLocal(content, 0, 0, 0.2);
-    this.demo = label(content, "SignCardDemoBadge", "DEMO", 0.55, { color: DIM, align: "left", boxW: 8 });
-    setLocal(this.demo.getSceneObject(), -4.6, 4.3, 0);
-    this.unreviewed = label(content, "SignCardUnreviewedBadge", "! UNREVIEWED", 0.55, { color: AMBER_WARN, align: "right", boxW: 8 });
-    setLocal(this.unreviewed.getSceneObject(), 4.6, 4.3, 0);
-    this.english = label(content, "SignCardEnglish", "", 1.25, { boxW: 17, align: "center" });
-    setLocal(this.english.getSceneObject(), 0, 1.6, 0);
-    this.gloss = label(content, "SignCardGloss", "", 0.75, { color: MINT, boxW: 17 });
-    setLocal(this.gloss.getSceneObject(), 0, -1.4, 0);
-    this.note = label(content, "SignCardNote", "ASL · reference clip pending review", 0.45, { color: DIM, boxW: 17 });
-    setLocal(this.note.getSceneObject(), 0, -3.9, 0);
+    this.demo = label(content, "SignCardDemoBadge", "DEMO", 0.42, { color: DIM, align: "left", boxW: 8 });
+    setLocal(this.demo.getSceneObject(), -9.8, 3.7, 0);
+    this.unreviewed = label(content, "SignCardUnreviewedBadge", "! UNREVIEWED", 0.42, { color: AMBER_WARN, align: "right", boxW: 8 });
+    setLocal(this.unreviewed.getSceneObject(), 9.8, 3.7, 0);
+    this.english = label(content, "SignCardEnglish", "", 1.0, { boxW: 28 });
+    setLocal(this.english.getSceneObject(), 0, 2.4, 0);
+    this.gloss = label(content, "SignCardGloss", "", 0.55, { color: MINT, boxW: 28 });
+    setLocal(this.gloss.getSceneObject(), 0, 0.7, 0);
 
-    // Five parameter chips under the card (3 + 2).
-    const w = 5.8;
-    const h = 3.2;
+    // Five parameter chips in one row along the bottom of the card.
+    const w = 5.4;
+    const h = 3.3;
     PARAM_TAGS.forEach(([, tag], i) => {
       const obj = child(chipsHost, "ParamChip_" + tag);
-      const row = i < 3 ? 0 : 1;
-      const col = i < 3 ? i - 1 : i - 3.5;
-      setLocal(obj, col * (w + 0.5), -row * (h + 0.4), 0);
-      panel(obj, "ParamChipFrame", w, h, { rim: withAlpha(TEXT, 0.5), radius: 0.6 });
-      const t = label(obj, "ParamChipTag", tag, 0.38, { color: MINT, boxW: w - 0.4 });
-      setLocal(t.getSceneObject(), 0, 0.95, 0.2);
-      const b = label(obj, "ParamChipText", "", 0.42, { boxW: w - 0.5, boxH: 2, wrap: true });
-      setLocal(b.getSceneObject(), 0, -0.45, 0.2);
+      setLocal(obj, (i - 2) * (w + 0.2), 0, 0);
+      panel(obj, "ParamChipFrame", w, h, { rim: withAlpha(TEXT, 0.45), radius: 0.5 });
+      const t = label(obj, "ParamChipTag", tag, 0.3, { color: MINT, boxW: w - 0.3 });
+      setLocal(t.getSceneObject(), 0, 1.05, 0.2);
+      const b = label(obj, "ParamChipText", "", 0.34, { boxW: w - 0.4, boxH: 2, wrap: true });
+      setLocal(b.getSceneObject(), 0, -0.4, 0.2);
       this.chips.push({ tag: t, body: b, obj });
     });
-    this.chipsRoot = chipsHost;
     this.setScale(0);
   }
-
-  private readonly chipsRoot: SceneObject;
 
   get visibleCard(): CardView | null {
     return this.target > 0 ? this.shown : null;
@@ -133,7 +133,7 @@ export class SignCardView {
   private setScale(s: number): void {
     const on = s > 0.001;
     this.root.enabled = on;
-    this.chipsRoot.enabled = on;
+    this.chipsRoot.enabled = on && this.showChips;
     if (!on) return;
     const k = Math.max(0.02, s);
     this.root.getTransform().setLocalScale(new vec3(k, k, 1));
@@ -299,9 +299,10 @@ export class LetterStripView {
 // ───────────────────────────── Glyph tiles ─────────────────────────────
 
 /**
- * Glyph tiles at the wearer's resting hand: the current letter's handshape,
- * first-person (back of the hand toward you), and a step strip underneath with
- * the current letter lit. Double letters get a bounce note, J/Z a motion note.
+ * Glyph tiles: the current letter's handshape, first-person (back of the hand
+ * toward you), with a step strip R A F I and the current letter lit. Laid out
+ * as one row (about 29 x 5 cm) so it fits the console's chip row. Double
+ * letters get a bounce note, J/Z a motion note.
  */
 export class GlyphTilesView {
   private readonly letter: Text;
@@ -316,30 +317,24 @@ export class GlyphTilesView {
   playing = false;
 
   constructor(private readonly host: SceneObject) {
-    panel(host, "GlyphTileFrame", 10, 11, { rim: withAlpha(MINT, 0.9) });
-    const c = child(host, "GlyphContent");
-    setLocal(c, 0, 0, 0.2);
-    this.title = label(c, "GlyphTitle", "", 0.5, { color: DIM, boxW: 9.5 });
-    setLocal(this.title.getSceneObject(), 0, 4.6, 0);
-    this.letter = label(c, "GlyphLetter", "", 2.6, { color: MINT, boxW: 9 });
-    setLocal(this.letter.getSceneObject(), 0, 1.9, 0);
-    this.note = label(c, "GlyphHandshape", "", 0.55, { boxW: 9, boxH: 2.6, wrap: true });
-    setLocal(this.note.getSceneObject(), 0, -1.4, 0);
-    this.motion = label(c, "GlyphMotion", "", 0.5, { color: AMBER, boxW: 9 });
-    setLocal(this.motion.getSceneObject(), 0, -3.4, 0);
-    const caption = label(c, "GlyphView", "your view · back of hand toward you", 0.4, { color: DIM, boxW: 9.5 });
-    setLocal(caption.getSceneObject(), 0, -4.7, 0);
+    const tile = child(host, "GlyphTile");
+    setLocal(tile, -11.6, 0, 0);
+    panel(tile, "GlyphTileFrame", 5, 5, { rim: withAlpha(MINT, 0.95), radius: 0.8 });
+    this.letter = label(tile, "GlyphLetter", "", 2.4, { color: MINT, boxW: 4.6 });
+    setLocal(this.letter.getSceneObject(), 0, 0, 0.2);
+    this.title = label(host, "GlyphTitle", "", 0.9, { boxW: 28 });
+    setLocal(this.title.getSceneObject(), 0, 4.4, 0.2);
+    this.note = label(host, "GlyphHandshape", "", 0.5, { align: "left", boxW: 12, boxH: 2.4, wrap: true });
+    setLocal(this.note.getSceneObject(), -2.4, 0.7, 0.2);
+    this.motion = label(host, "GlyphMotion", "", 0.4, { color: AMBER, align: "left", boxW: 12 });
+    setLocal(this.motion.getSceneObject(), -2.4, -1.0, 0.2);
+    const caption = label(host, "GlyphView", "your view · back of hand toward you", 0.32, { color: DIM, align: "left", boxW: 12 });
+    setLocal(caption.getSceneObject(), -2.4, -2.1, 0.2);
     const strip = child(host, "GlyphSteps");
-    setLocal(strip, 0, -7.2, 0.2);
-    for (let i = 0; i < 12; i++) {
-      const t = label(strip, "GlyphStep" + i, "", 0.9, { color: DIM, boxW: 2 });
-      this.steps.push(t);
-    }
-    this.stripRoot = strip;
+    setLocal(strip, 9.6, 0, 0.2);
+    for (let i = 0; i < 12; i++) this.steps.push(label(strip, "GlyphStep" + i, "", 0.8, { color: DIM, boxW: 1.6 }));
     host.enabled = false;
   }
-
-  private readonly stripRoot: SceneObject;
 
   get currentLetter(): string {
     return this.letter.text;
@@ -349,6 +344,7 @@ export class GlyphTilesView {
     return this.steps.filter((s) => s.getSceneObject().enabled).map((s) => s.text).join("");
   }
 
+  /** `title` is shown above the tiles (empty when a sign card is already showing). */
   play(seq: SpellSequence, title: string): void {
     this.seq = seq;
     this.stepIndex = 0;
@@ -357,14 +353,13 @@ export class GlyphTilesView {
     this.playing = true;
     this.host.enabled = true;
     this.title.text = title;
-    const letters = seq.steps;
-    const n = Math.min(letters.length, this.steps.length);
-    const pitch = 2.0;
+    const n = Math.min(seq.steps.length, this.steps.length);
+    const pitch = Math.min(1.6, 9 / Math.max(1, n));
     for (let i = 0; i < this.steps.length; i++) {
       const s = this.steps[i];
       s.getSceneObject().enabled = i < n;
       if (i < n) {
-        s.text = letters[i].char === " " ? "/" : letters[i].char;
+        s.text = seq.steps[i].char === " " ? "/" : seq.steps[i].char;
         setLocal(s.getSceneObject(), (i - (n - 1) / 2) * pitch, 0, 0);
       }
     }
@@ -385,12 +380,12 @@ export class GlyphTilesView {
     this.motion.text = step.motion ? "~ trace the motion" : step.double ? "↻ small bounce: same letter again" : "";
     this.steps.forEach((s, i) => {
       s.textFill.color = i === this.stepIndex ? MINT : withAlpha(DIM, 0.8);
-      const k = i === this.stepIndex ? 1.25 : 1;
+      const k = i === this.stepIndex ? 1.3 : 1;
       s.getSceneObject().getTransform().setLocalScale(new vec3(k, k, 1));
     });
   }
 
-  /** Returns true when playback finished and the tile has hidden itself. */
+  /** Returns true when playback finished and the tiles have hidden themselves. */
   update(dt: number): boolean {
     if (!this.playing || !this.seq) return false;
     const step = this.seq.steps[this.stepIndex];
@@ -403,7 +398,7 @@ export class GlyphTilesView {
       }
       return false;
     }
-    // Hold the last letter, then hand the space back to the phrase chips.
+    // Hold the last letter, then hand the space back.
     this.holdAfter -= dt;
     if (this.holdAfter <= 0) {
       this.stop();
@@ -415,21 +410,21 @@ export class GlyphTilesView {
 
 // ───────────────────────────── Thread ─────────────────────────────
 
-const THREAD_ROWS = 6;
+const THREAD_ROWS = 5;
 
-/** Small column at the partner's side. `You: …` in mint, confirmed names in amber with ✓. */
+/** Small column at the partner's side. "You: ..." in mint, confirmed names in amber with a check. */
 export class ThreadView {
   private readonly rows: { obj: SceneObject; text: Text; frame: RoundedRectangle }[] = [];
   private readonly title: Text;
 
   constructor(host: SceneObject) {
-    this.title = label(host, "ThreadTitle", "Thread", 1.2, { color: DIM, boxW: 14 });
-    setLocal(this.title.getSceneObject(), 0, 3.2, 0.2);
+    this.title = label(host, "ThreadTitle", "Conversation", 1.1, { color: DIM, boxW: 14 });
+    setLocal(this.title.getSceneObject(), 0, 3.4, 0.2);
     for (let i = 0; i < THREAD_ROWS; i++) {
       const obj = child(host, "ThreadItem" + i);
-      setLocal(obj, 0, -i * 5.4, 0);
-      const frame = panel(obj, "ThreadChipFrame", 14, 4.6, { radius: 1.2 });
-      const text = label(obj, "ThreadText", "", 1.25, { boxW: 13.2, boxH: 4.2, wrap: true });
+      setLocal(obj, 0, -i * 5, 0);
+      const frame = panel(obj, "ThreadChipFrame", 14, 4.3, { radius: 1.2 });
+      const text = label(obj, "ThreadText", "", 1.15, { boxW: 13.2, boxH: 4, wrap: true });
       setLocal(text.getSceneObject(), 0, 0, 0.2);
       obj.enabled = false;
       this.rows.push({ obj, text, frame });
@@ -480,6 +475,7 @@ export function buildPartnerStandIn(figure: SceneObject): void {
   setLocal(head.getSceneObject(), 0, 0, 0);
   const torso = panel(figure, "PartnerTorsoShape", 36, 44, { rim, fill, radius: 9, rimCm: 0.3 });
   setLocal(torso.getSceneObject(), 0, -38, -1);
-  const tag = label(figure, "PartnerDemoLabel", "Simulated partner — DEMO", 2.6, { color: AMBER, boxW: 70 });
-  setLocal(tag.getSceneObject(), 0, 14.5, 0.3);
+  // Beside the head (not above it), so it stays in view.
+  const tag = label(figure, "PartnerDemoLabel", "Simulated partner\nDEMO · signs ASL", 1.6, { color: AMBER, align: "right", boxW: 26, boxH: 5 });
+  setLocal(tag.getSceneObject(), -22.5, 6.5, 0.3);
 }

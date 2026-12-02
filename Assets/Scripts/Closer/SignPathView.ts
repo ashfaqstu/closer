@@ -36,6 +36,7 @@ class Dot {
     const mat = material.clone();
     mat.mainPass.blendMode = BlendMode.Add;
     mat.mainPass.depthWrite = false;
+    mat.mainPass.depthTest = false; // light: always visible over the console and card
     rmv.mainMaterial = mat;
     this.pass = mat.mainPass;
     const s = diameterCm / meshDiameter;
@@ -68,6 +69,7 @@ export class SignPathView {
   private readonly glow: Dot;
   private readonly glowHalo: Dot;
   private readonly comet: Dot;
+  private readonly endGlow: Dot;
   private readonly trail: Dot[] = [];
   private readonly aim: Dot[] = [];
   private spec: PathSpec | null = null;
@@ -86,9 +88,10 @@ export class SignPathView {
     };
     this.glowHalo = dot("PathStartHalo", 3.6, withAlpha(MINT, 0.25));
     this.glow = dot("PathStartGlow", 1.4, withAlpha(MINT, 0.9));
-    for (let i = 0; i < TRAIL_DOTS; i++) this.trail.push(dot("PathTrail" + i, 0.55, withAlpha(MINT, 0.6)));
-    for (let i = 0; i < AIM_DOTS; i++) this.aim.push(dot("PathAim" + i, 0.45, withAlpha(TEXT, 0.4)));
+    for (let i = 0; i < TRAIL_DOTS; i++) this.trail.push(dot("PathTrail" + i, 0.85, withAlpha(MINT, 0.6)));
+    for (let i = 0; i < AIM_DOTS; i++) this.aim.push(dot("PathAim" + i, 0.6, withAlpha(TEXT, 0.7)));
     this.comet = dot("PathComet", 1.2, withAlpha(TEXT, 1));
+    this.endGlow = dot("PathEndGlow", 1.8, withAlpha(MINT, 1)); // where the hand should end
     this.root.enabled = false;
   }
 
@@ -128,6 +131,7 @@ export class SignPathView {
 
     this.glow.at(toVec3(path.start));
     this.glowHalo.at(toVec3(path.start));
+    this.endGlow.at(toVec3(path.end));
     for (let i = 0; i < TRAIL_DOTS; i++) this.trail[i].at(toVec3(path.points[Math.min(i, path.points.length - 1)]));
 
     // Aim line: spaced dots from the hand's end to the partner's chest.
@@ -162,8 +166,8 @@ export class SignPathView {
     const reveal = this.reduceMotion && playing ? Math.min(1, this.elapsed / loopS) : 1;
     for (let i = 0; i < TRAIL_DOTS; i++) {
       this.trail[i].visible = i / (TRAIL_DOTS - 1) <= reveal;
-      this.trail[i].color(withAlpha(MINT, playing ? 0.7 : 0.3));
+      this.trail[i].color(withAlpha(MINT, playing ? 1 : 0.7));
     }
-    this.glow.color(withAlpha(MINT, playing ? 0.95 : 0.5));
+    this.glow.color(withAlpha(MINT, playing ? 1 : 0.7));
   }
 }
