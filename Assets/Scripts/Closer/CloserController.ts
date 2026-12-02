@@ -145,6 +145,8 @@ export class CloserController extends BaseScriptComponent {
   private shownCard: CardView | null = null;
   private dismissedCard: CardView | null = null;
   private lastEcho: SpellSequence | null = null;
+  private lastConfirmedSeen: string | null = null;
+  private fuse: { root: SceneObject; text: Text; from: vec3; to: vec3 | null; t: number } | null = null;
   private lastTurn = "wearer";
   private settings = { text: "M", contrast: "Dim", height: "Low", reduceMotion: true };
   private readonly earconLog: string[] = [];
@@ -272,6 +274,7 @@ export class CloserController extends BaseScriptComponent {
     this.buildHandZone();
     this.buildPartnerZone();
     this.buildNowPill();
+    this.buildFuseChip();
     if (!this.pathDotMesh || !this.pathDotMaterial) {
       print("[Closer] Sign Path mesh/material inputs not set.");
       return;
@@ -288,7 +291,7 @@ export class CloserController extends BaseScriptComponent {
 
   /** Body-rig panels tilt to face the eye point (rig origin). Positions stay as authored. */
   private faceBodyHostsToEye(): void {
-    for (const name of ["StartHost", "ConsentHost", "HandZone", "GlyphHost"] as HostName[]) {
+    for (const name of ["StartHost", "ConsentHost", "HandZone"] as HostName[]) {
       const t = this.hosts[name].getTransform();
       const p = t.getLocalPosition();
       const toEye = new vec3(-p.x, -p.y, -p.z).normalize();
@@ -326,40 +329,76 @@ export class CloserController extends BaseScriptComponent {
     stack(row, [{ obj: agree.getSceneObject(), w: 10, h: 4.5 }, { obj: no.getSceneObject(), w: 8, h: 4.5 }], "row", 1.2);
   }
 
+  /**
+   * Hand-zone layout (HandZone-local cm, x right, y up). Sized to sit inside the
+   * Specs field of view at 45 cm (about 34 × 27 cm) and inside arm reach:
+   * LEAF's IK arm could not reach the far chips when the zone was 55 cm away.
+   *
+   *   [ sign card      ] [ chip ][ chip ]
+   *   [ 5 param chips  ] [ chip ][ chip ]     ← glyph tiles replace the chips
+   *                      [ chip ]                while they play
+   *                      [ DEMO · Say … ]
+   *   [Got it][Their turn][Stop & clear][Settings][Sign it back]
+   */
+  private layoutHandZone(): void {
+    const H = this.hosts;
+    setLocal(H.SignCardHost, -7.5, 5.5, 0);
+    setLocal(H.ParamChipsHost, -7.5, -2, 0);
+    setLocal(H.PhraseHost, 10, 0, 1);
+    setLocal(H.LetterControlsHost, 10, 3, 1);
+    setLocal(H.ControlsHost, 0, -13, 1);
+    setLocal(H.SettingsHost, 0, 0, 3);
+    // Glyph tiles live in the hand zone too, slightly nearer, where the chips were.
+    if (H.GlyphHost.getParent() !== H.HandZone) H.GlyphHost.setParent(H.HandZone);
+    setLocal(H.GlyphHost, 10, 3, 2.5);
+    H.GlyphHost.getTransform().setLocalRotation(quat.quatIdentity());
+    // Got it sits first in the bottom control row.
+    if (H.GotItHost.getParent() !== H.ControlsHost) H.GotItHost.setParent(H.ControlsHost);
+    H.GotItHost.getTransform().setLocalRotation(quat.quatIdentity());
+  }
+
   private buildHandZone(): void {
-    // Sign card + parameter chips (centre).
+    this.layoutHandZone();
+    const CW = 7.2; // control width
+    const CH = 5; // ≥ 6 cm at 55 cm, scaled to 45 cm
+
+    // Sign card + parameter chips.
     this.card = new SignCardView(this.hosts.SignCardHost, this.hosts.ParamChipsHost);
-    this.gotItBtn = button(this.hosts.GotItHost, "GotItButton", "Got it", 9, 6, () => this.gotIt(), "Primary", 42);
+    this.gotItBtn = button(this.hosts.GotItHost, "GotItButton", "Got it", CW, CH, () => this.gotIt(), "Primary", 34);
 
     // Quick-phrase chips (right): 2 × 3 grid plus the DEMO speech button.
     const ph = this.hosts.PhraseHost;
     const chips = child(ph, "PhraseChips");
-    setLocal(chips, 0, 3.4, 0);
+    setLocal(chips, 0, 2.9, 0);
     for (const q of QUICK_PHRASES) {
-      const b = button(chips, "Chip_" + q.id, q.text, 8, 6, () => this.choosePhrase(q.id), "Secondary", 36);
-      this.phraseItems.push({ obj: b.getSceneObject(), w: 8, h: 6 });
+      const b = button(chips, "Chip_" + q.id, q.text, 6.5, CH, () => this.choosePhrase(q.id), "Secondary", 30);
+      this.phraseItems.push({ obj: b.getSceneObject(), w: 6.5, h: CH });
     }
-    grid(this.phraseItems, 2, 0.8, 0.8);
-    const say = button(ph, "SayRafiButton", "DEMO · Say: “My name is Rafi”", 16.8, 5, () => this.sayDemo(), "PrismGhost", 32);
-    setLocal(say.getSceneObject(), 0, -10.6, 0);
-    this.sayItem = { obj: say.getSceneObject(), w: 16.8, h: 5 };
+    grid(this.phraseItems, 2, 0.6, 0.6);
+    const say = button(ph, "SayRafiButton", "DEMO · Say “My name is Rafi”", 13.6, 4.5, () => this.sayDemo(), "PrismGhost", 26);
+    setLocal(say.getSceneObject(), 0, -8, 0);
+    this.sayItem = { obj: say.getSceneObject(), w: 13.6, h: 4.5 };
 
     // Letter controls (right, their turn only): ⌫ · ␣ · ✓ Confirm.
     const lc = this.hosts.LetterControlsHost;
-    const del = button(lc, "DeleteLetterButton", "⌫ Delete", 10, 6, () => this.cmd("backspace"), "Secondary", 38);
-    const sp = button(lc, "SpaceButton", "␣ Space", 10, 6, () => this.cmd("word_break"), "Secondary", 38);
-    const ok = button(lc, "ConfirmButton", "✓ Confirm", 10, 6, () => this.cmd("confirm"), "Primary", 40);
-    this.letterItems = [del, sp, ok].map((b) => ({ obj: b.getSceneObject(), w: 10, h: 6 }));
-    stack(lc, this.letterItems, "column", 0.8);
+    const del = button(lc, "DeleteLetterButton", "⌫ Delete", 8, CH, () => this.cmd("backspace"), "Secondary", 32);
+    const sp = button(lc, "SpaceButton", "␣ Space", 8, CH, () => this.cmd("word_break"), "Secondary", 32);
+    const ok = button(lc, "ConfirmButton", "✓ Confirm", 8, CH, () => this.cmd("confirm"), "Primary", 34);
+    this.letterItems = [del, sp, ok].map((b) => ({ obj: b.getSceneObject(), w: 8, h: CH }));
+    stack(lc, this.letterItems, "column", 0.6);
 
-    // Controls column (left): Sign it back · Their/Your turn · Stop & clear · Settings.
+    // Bottom control row: Got it · Their/Your turn · Stop & clear · Settings · Sign it back.
     const cc = this.hosts.ControlsHost;
-    const back = button(cc, "SignItBackButton", "Sign it back", 10, 6, () => this.cmd("echo"), "Primary", 38);
-    this.turnBtn = button(cc, "TurnToggleButton", "Their turn", 10, 6, () => this.cmd("switch_direction"), "Secondary", 40);
-    const stop = button(cc, "StopButton", "Stop & clear", 10, 6, () => this.stopAndClear(), "Secondary", 36);
-    const set = button(cc, "SettingsButton", "Settings", 10, 6, () => this.toggleSettings(), "Ghost", 36);
-    this.signBackItem = { obj: back.getSceneObject(), w: 10, h: 6 };
-    this.controlItems = [this.signBackItem, ...[this.turnBtn, stop, set].map((b) => ({ obj: b.getSceneObject(), w: 10, h: 6 }))];
+    this.turnBtn = button(cc, "TurnToggleButton", "Their turn", CW, CH, () => this.cmd("switch_direction"), "Secondary", 32);
+    const stop = button(cc, "StopButton", "Stop & clear", CW, CH, () => this.stopAndClear(), "Secondary", 28);
+    const set = button(cc, "SettingsButton", "Settings", CW, CH, () => this.toggleSettings(), "Ghost", 30);
+    const back = button(cc, "SignItBackButton", "Sign it back", CW, CH, () => this.cmd("echo"), "Primary", 28);
+    this.signBackItem = { obj: back.getSceneObject(), w: CW, h: CH };
+    this.controlItems = [
+      { obj: this.hosts.GotItHost, w: CW, h: CH },
+      ...[this.turnBtn, stop, set].map((b) => ({ obj: b.getSceneObject(), w: CW, h: CH })),
+      this.signBackItem,
+    ];
 
     this.buildSettings();
   }
@@ -483,9 +522,10 @@ export class CloserController extends BaseScriptComponent {
     const s = this.settings;
     setTextScale(s.text === "S" ? 0.85 : s.text === "L" ? 1.25 : 1);
     setFillGain(s.contrast === "Bright" ? 2 : 1);
-    // Card height: Low = 25° below eye level (brief), Mid = 15°.
-    const deg = s.height === "Mid" ? 15 : 25;
-    const r = 55;
+    // Card height: Low = 22° below eye level, Mid = 12°. 45 cm keeps every control in
+    // arm reach (LEAF IK finding at the brief's 55 cm) and the zone inside the field of view.
+    const deg = s.height === "Mid" ? 12 : 22;
+    const r = 45;
     const rad = (deg * Math.PI) / 180;
     setLocal(this.hosts.HandZone, 0, -r * Math.sin(rad), -r * Math.cos(rad));
     this.faceBodyHostsToEye();
@@ -585,6 +625,7 @@ export class CloserController extends BaseScriptComponent {
     this.card.update(dt);
     this.strip.update(dt);
     if (this.glyph.update(dt)) this.dirty = true; // chips return after the tiles finish
+    this.updateFuse(dt);
     this.path.update(dt, this.headPose(), this.partnerHeadPos());
     if (this.path.phase !== "hidden" && s.turn !== "wearer") this.path.hide();
   }
@@ -660,20 +701,67 @@ export class CloserController extends BaseScriptComponent {
     this.signBackItem.obj.enabled = active && wearer && !!s.lastConfirmed;
     setButtonText(this.turnBtn, wearer ? "Their turn" : "Your turn");
     this.controlItems[1].obj.enabled = active;
-    stack(this.hosts.ControlsHost, this.controlItems, "column", 0.8);
+    stack(this.hosts.ControlsHost, this.controlItems, "row", 0.6);
     this.hosts.SettingsHost.enabled = this.settingsOpen;
 
     // Thread (stays for the session; wiped by Stop & clear).
     this.thread.render(s.thread);
+    // Confirmed name: the letters "fuse" into a chip that docks in the thread.
+    if (s.lastConfirmed && s.lastConfirmed !== this.lastConfirmedSeen) this.startFuse(s.lastConfirmed);
+    this.lastConfirmedSeen = s.lastConfirmed;
     this.hosts.ThreadHost.enabled = s.thread.length > 0;
 
     this.renderNowPill(s);
   }
 
+  // ───────────────────────────── fuse (confirm → name chip) ─────────────────────────────
+
+  private buildFuseChip(): void {
+    const root = child(this.hosts.NowPillHost, "FuseChip");
+    panel(root, "FuseChipFrame", 22, 7.5, { rim: withAlpha(AMBER, 1), fill: withAlpha(AMBER, 0.12), radius: 2 });
+    const text = label(root, "FuseChipText", "", 3, { color: AMBER, boxW: 21 });
+    setLocal(text.getSceneObject(), 0, 0, 0.3);
+    root.enabled = false;
+    this.fuse = { root, text, from: vec3.zero(), to: null, t: 1 };
+  }
+
+  private startFuse(word: string): void {
+    if (!this.fuse) return;
+    const strip = this.hosts.LetterStripHost.getTransform();
+    this.fuse.from = strip.getWorldPosition();
+    this.fuse.to = this.thread.lastRowWorld();
+    this.fuse.t = 0;
+    this.fuse.text.text = word.toUpperCase() + " ✓";
+    this.fuse.root.enabled = true;
+    this.fuse.root.getTransform().setWorldRotation(strip.getWorldRotation());
+  }
+
+  private updateFuse(dt: number): void {
+    const f = this.fuse;
+    if (!f || !f.root.enabled) return;
+    const dur = 0.9;
+    f.t = Math.min(1, f.t + dt / dur);
+    const tr = f.root.getTransform();
+    if (this.settings.reduceMotion || !f.to) {
+      // Reduce motion: the chip holds where the letters were, then fades.
+      tr.setWorldPosition(f.from);
+      tr.setWorldScale(vec3.one());
+    } else {
+      // Hold briefly, then glide into the thread and shrink to the thread's chip size.
+      const k = Math.max(0, (f.t - 0.35) / 0.65);
+      const e = 1 - (1 - k) * (1 - k) * (1 - k);
+      tr.setWorldPosition(vec3.lerp(f.from, f.to, e));
+      const sc = 1 - 0.4 * e;
+      tr.setWorldScale(new vec3(sc, sc, sc));
+    }
+    f.text.textFill.color = withAlpha(AMBER, f.t < 0.8 ? 1 : (1 - f.t) / 0.2);
+    if (f.t >= 1) f.root.enabled = false;
+  }
+
   private renderNowPill(s: Snapshot): void {
     let text = "";
     let anchor: SceneObject = this.hosts.HandZone;
-    let local = new vec3(0, 7.2, 0.5);
+    let local = new vec3(0, 12.6, 0.5);
     let scale = 1;
     let color = MINT;
     const wearer = s.turn === "wearer";
@@ -682,13 +770,15 @@ export class CloserController extends BaseScriptComponent {
       case "stopped":
         text = "Pinch Start to begin";
         anchor = this.hosts.StartHost;
-        local = new vec3(0, 5.2, 0.5);
+        local = new vec3(0, 6.2, 0.5);
+        scale = 80 / 45; // same angular size as at the hands
         color = DIM;
         break;
       case "consent":
         text = "Ask first · then pinch I agree";
         anchor = this.hosts.ConsentHost;
-        local = new vec3(0, 9.4, 0.5);
+        local = new vec3(0, 10.8, 0.5);
+        scale = 80 / 45;
         color = DIM;
         break;
       case "paused":
@@ -701,8 +791,8 @@ export class CloserController extends BaseScriptComponent {
           text = s.spell.state === "unclear" ? "Unclear · ask them to repeat" : "Watching their hands · ✓ when done";
           anchor = this.hosts.PartnerRoot;
           const sp = this.hosts.LetterStripHost.getTransform().getLocalPosition();
-          local = new vec3(sp.x, sp.y + 6.2, sp.z + 0.5);
-          scale = 120 / 55;
+          local = new vec3(sp.x, sp.y + 7.5, sp.z + 0.5);
+          scale = 120 / 45;
           color = AMBER;
         }
         break;

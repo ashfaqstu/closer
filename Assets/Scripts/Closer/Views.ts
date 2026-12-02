@@ -456,6 +456,14 @@ export class ThreadView {
     this.title.getSceneObject().enabled = recent.length > 0;
   }
 
+  /** World position of the newest visible row (where a confirmed name docks). */
+  lastRowWorld(): vec3 | null {
+    for (let i = this.rows.length - 1; i >= 0; i--) {
+      if (this.rows[i].obj.enabled) return this.rows[i].obj.getTransform().getWorldPosition();
+    }
+    return null;
+  }
+
   /** Text of every visible row, top to bottom (for tests and logs). */
   texts(): string[] {
     return this.rows.filter((r) => r.obj.enabled).map((r) => r.text.text);
@@ -472,6 +480,6 @@ export function buildPartnerStandIn(figure: SceneObject): void {
   setLocal(head.getSceneObject(), 0, 0, 0);
   const torso = panel(figure, "PartnerTorsoShape", 36, 44, { rim, fill, radius: 9, rimCm: 0.3 });
   setLocal(torso.getSceneObject(), 0, -38, -1);
-  const tag = label(figure, "PartnerDemoLabel", "Simulated partner — DEMO", 1.8, { color: AMBER, boxW: 60 });
-  setLocal(tag.getSceneObject(), 0, 13.5, 0.3);
+  const tag = label(figure, "PartnerDemoLabel", "Simulated partner — DEMO", 2.6, { color: AMBER, boxW: 70 });
+  setLocal(tag.getSceneObject(), 0, 14.5, 0.3);
 }

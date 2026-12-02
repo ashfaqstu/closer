@@ -79,6 +79,14 @@ We built from `devpost/design-brief.md` with CLAD, through the Lens Studio MCP, 
 
 **Evidence:** LEAF results C1–C5 pass, C6 fails (log lines `[LEAF] C…`); commits `a0aacba` (T3) and `50495dc` (T4 part).
 
+## Chapter 8: Making it usable in the preview (3 Dec)
+
+LEAF said the flow worked; looking at it said it wasn't comfortable yet. The hand zone at the brief's 55 cm was wider than the Specs field of view (side buttons cut off at the edges), and LEAF's IK arm couldn't reach two of its buttons. We moved the hand zone to **45 cm, 22° below eye level** and packed it into about 34 × 27 cm: sign card and parameter chips on the left, phrase chips on the right (the glyph tiles take their place while they play), one control row underneath. On Confirm, a **MAYA ✓** chip now forms at the letter strip and glides into the thread (it holds in place with Reduce motion on). The status pill now scales with distance so it reads the same at 45, 80 and 120 cm.
+
+Lens Studio had closed after the last LEAF run; CLAD's `ls-studio-recover` relaunched it on the same MCP port in 71 s, but this Claude session had already dropped the connection, so this pass was checked by type-check, Lens Studio's own compile log and screenshots, not by LEAF. `docs/TESTING.md` is the hands-on test script.
+
+**Evidence:** compile log "TypeScript compilation succeeded!" and `[Closer] ready` with no errors after each change; LEAF re-run still to do.
+
 ---
 
 ## Tool usage log
@@ -108,3 +116,5 @@ Every time a Snap or Devpost tool does real work, it gets a row here. These numb
 | 2 Dec | Lens Studio MCP (all tools, main agent) | T4 part: path material, earcons, Audio Listener, re-runs | 36 more calls (91 this session) | session log |
 | 2 Dec | Lens Studio MCP `CapturePanelScreenshotTool` | Looked at the preview after LEAF passed | Found the Sign Path hiding the card text; fixed | commit `50495dc` |
 | 2 Dec | LEAF 4.0.0 (preview) | Full re-run after T4 changes | C1–C5 pass; C6 IK reach fails (Thank-you chip 54 cm, Got it 57 cm) | `[LEAF]` log lines |
+| 3 Dec | CLAD `ls-studio-recover` | Relaunched Lens Studio after it closed | Back on port 50040 in 71 s, 42 MCP tools; this session's client stayed disconnected | session log |
+| 3 Dec | Lens Studio compile (file watcher) | Checked every edit without MCP | 4 of 4 compiles succeeded, no runtime errors at start | Lens Studio log |

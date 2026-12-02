@@ -33,12 +33,12 @@ export class C2ThankYouPathScenario extends Scenario {
       expect(ui.isOn("ParamChip_" + tag)).toBe(true);
     }
 
-    // Card sits at hand height: well below the eye.
+    // Card sits at hand height: clearly below the eye (zone is 45 cm away, 22° down).
     const cam = findSceneObjectByName("Camera Object").getTransform();
     const card = findSceneObjectByName("SignCardHost").getTransform().getWorldPosition();
     const below = cam.getWorldPosition().y - card.y;
     print(`[LEAF] C2 card is ${below.toFixed(1)} cm below eye level`);
-    expect(below).toBeGreaterThan(15);
+    expect(below).toBeGreaterThan(8);
 
     // Path: starts at the chin (below the head), ends aimed at the partner.
     const checkAim = (label: string) => {
