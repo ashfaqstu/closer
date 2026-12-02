@@ -31,6 +31,9 @@
   ScriptInputsHidden:
     camera: false
     demoMode: false
+    pathDotMaterial: false
+    pathDotMesh: false
+    pathDotMeshDiameter: false
     reduceMotionDefault: false
   ScriptTypesHidden:
     {}
@@ -42,6 +45,9 @@
     []
   DefaultScriptInputs:
     - camera: !<reference.SceneObject> 00000000-0000-0000-0000-000000000000
+      pathDotMesh: !<reference.RenderMesh> 00000000-0000-0000-0000-000000000000
+      pathDotMaterial: !<reference.Material> 00000000-0000-0000-0000-000000000000
+      pathDotMeshDiameter: !<float> 2.000000
       demoMode: true
       reduceMotionDefault: true
   ScriptTypes:
@@ -49,5 +55,8 @@
       {}
   InputLines:
     - '// @input SceneObject camera {"hint":"The Specs camera (head pose for placement and the Sign Path)."}'
+    - '// @input Asset.RenderMesh pathDotMesh {"hint":"Sphere mesh for Sign Path dots (PathDotSphere)."}'
+    - '// @input Asset.Material pathDotMaterial {"hint":"Unlit material for Sign Path dots (PathGlow); made additive at runtime."}'
+    - '// @input float pathDotMeshDiameter = 2 {"hint":"Diameter of pathDotMesh at scale 1, cm."}'
     - '// @input bool demoMode = true {"hint":"Badge results DEMO and allow UNREVIEWED cards (preview build)."}'
     - '// @input bool reduceMotionDefault = true {"hint":"Reduce motion: letters fade in, no comet or highlight sweep. On by default (brief)."}'

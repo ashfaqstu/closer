@@ -88,6 +88,18 @@ export class CloserController extends BaseScriptComponent {
   camera: SceneObject;
 
   @input
+  @hint("Sphere mesh for Sign Path dots (PathDotSphere).")
+  pathDotMesh: RenderMesh;
+
+  @input
+  @hint("Unlit material for Sign Path dots (PathGlow); made additive at runtime.")
+  pathDotMaterial: Material;
+
+  @input
+  @hint("Diameter of pathDotMesh at scale 1, cm.")
+  pathDotMeshDiameter: number = 2;
+
+  @input
   @hint("Badge results DEMO and allow UNREVIEWED cards (preview build).")
   demoMode: boolean = true;
 
@@ -136,6 +148,61 @@ export class CloserController extends BaseScriptComponent {
   private lastTurn = "wearer";
   private settings = { text: "M", contrast: "Dim", height: "Low", reduceMotion: true };
   private readonly earconLog: string[] = [];
+  private earconPlayers: { [k: string]: { audio: AudioComponent; where: string } } = {};
+
+  /**
+   * Spatial earcons from where the thing is, so the wearer keeps eye contact:
+   * letter tick + unclear from the partner, whoosh at the hands, chime from
+   * the thread at the partner's side. Offline sounds from CLAD build-sfx.
+   */
+  private buildEarcons(): void {
+    // requireAsset needs literal paths (they are compile-time dependencies).
+    const load = (file: string): AudioTrackAsset => {
+      switch (file) {
+        case "letter_tick":
+          return requireAsset("../../GeneratedSFX/letter_tick.wav") as AudioTrackAsset;
+        case "unclear_down":
+          return requireAsset("../../GeneratedSFX/unclear_down.wav") as AudioTrackAsset;
+        case "confirm_chime":
+          return requireAsset("../../GeneratedSFX/confirm_chime.wav") as AudioTrackAsset;
+        default:
+          return requireAsset("../../GeneratedSFX/card_whoosh.wav") as AudioTrackAsset;
+      }
+    };
+    const specs: [string, string, HostName, string][] = [
+      ["letter", "letter_tick", "PartnerHead", "partner"],
+      ["unclear", "unclear_down", "PartnerHead", "partner"],
+      ["word_confirmed", "confirm_chime", "ThreadHost", "thread"],
+      ["card_ready", "card_whoosh", "HandZone", "hands"],
+    ];
+    for (const [earcon, file, host, where] of specs) {
+      try {
+        const track = load(file);
+        const audio = this.hosts[host].createComponent("Component.AudioComponent") as AudioComponent;
+        audio.audioTrack = track;
+        audio.volume = 0.8;
+        try {
+          audio.spatialAudio.enabled = true;
+        } catch (e) {
+          // Spatial audio unavailable in this runtime: plays non-spatial.
+        }
+        this.earconPlayers[earcon] = { audio, where };
+      } catch (e) {
+        print("[Closer] earcon asset missing: " + file + " (" + e + ")");
+      }
+    }
+  }
+
+  private playEarcon(earcon: string): string | null {
+    const p = this.earconPlayers[earcon];
+    if (!p) return null;
+    try {
+      p.audio.play(1);
+      return p.where;
+    } catch (e) {
+      return null;
+    }
+  }
 
   onAwake(): void {
     CloserController.instance = this;
@@ -205,10 +272,15 @@ export class CloserController extends BaseScriptComponent {
     this.buildHandZone();
     this.buildPartnerZone();
     this.buildNowPill();
-    this.path = new SignPathView(this.hosts.SignPathHost);
+    if (!this.pathDotMesh || !this.pathDotMaterial) {
+      print("[Closer] Sign Path mesh/material inputs not set.");
+      return;
+    }
+    this.path = new SignPathView(this.hosts.SignPathHost, this.pathDotMesh, this.pathDotMaterial, this.pathDotMeshDiameter || 2);
     this.glyph = new GlyphTilesView(this.hosts.GlyphHost);
     this.thread = new ThreadView(this.hosts.ThreadHost);
     this.applySettings();
+    this.buildEarcons();
     this.ready = true;
     this.dirty = true;
     print("[Closer] ready · demo=" + this.demoMode + " · reduceMotion=" + this.settings.reduceMotion);
@@ -345,7 +417,7 @@ export class CloserController extends BaseScriptComponent {
   private buildNowPill(): void {
     const root = child(this.hosts.NowPillHost, "NowPill");
     const frame = panel(root, "NowPillFrame", 12, 2.5, { radius: 1.25, rim: withAlpha(MINT, 0.9) });
-    const text = label(root, "NowPillText", "", 0.55, { boxW: 11.6 });
+    const text = label(root, "NowPillText", "", 0.8, { boxW: 30 });
     setLocal(text.getSceneObject(), 0, 0, 0.2);
     this.nowPill = { root, text, frame };
   }
@@ -463,10 +535,12 @@ export class CloserController extends BaseScriptComponent {
         break;
       case "clear_buffers":
         break;
-      case "play_earcon":
+      case "play_earcon": {
         this.earconLog.push(e.earcon);
-        print("[Closer] earcon " + e.earcon);
+        const played = this.playEarcon(e.earcon);
+        print("[Closer] earcon " + e.earcon + (played ? " (played at " + played + ")" : ""));
         break;
+      }
     }
   }
 
@@ -511,7 +585,7 @@ export class CloserController extends BaseScriptComponent {
     this.card.update(dt);
     this.strip.update(dt);
     if (this.glyph.update(dt)) this.dirty = true; // chips return after the tiles finish
-    this.path.update(dt, this.headPose(), this.partnerHeadPos(), this.camera.getTransform().getWorldRotation());
+    this.path.update(dt, this.headPose(), this.partnerHeadPos());
     if (this.path.phase !== "hidden" && s.turn !== "wearer") this.path.hide();
   }
 
@@ -639,6 +713,8 @@ export class CloserController extends BaseScriptComponent {
     root.getTransform().setWorldRotation(at.getWorldRotation());
     root.getTransform().setWorldScale(new vec3(scale, scale, scale));
     this.nowPill.text.text = text;
+    // Pill hugs its text: 12 × 2.5 cm minimum (brief), wider for longer states.
+    this.nowPill.frame.size = new vec2(Math.max(12, text.length * 0.5 + 2), 2.5);
     this.nowPill.frame.borderColor = additive(withAlpha(color, 0.9));
     root.enabled = text.length > 0;
   }

@@ -38,6 +38,7 @@
   Components:
     - !<own> 00000000-0000-0065-0000-000000000065
     - !<own> e5553c8a-0b7e-4ef4-92d9-3e1318fb82c1
+    - !<own> 47ea233e-c3b2-46a9-a688-297a54e4bba7
 - !<Camera/00000000-0000-0065-0000-000000000065>
   PrefabRemaps:
     []
@@ -1006,6 +1007,11 @@
     - !<own> 8fe2a532-9bf3-4cde-b598-04ce5470718d
   Components:
     []
+- !<AudioListenerComponent/47ea233e-c3b2-46a9-a688-297a54e4bba7>
+  PrefabRemaps:
+    []
+  Name: Audio Listener
+  Enabled: true
 - !<SceneObject/48d6f5a8-c023-48e9-8014-de980344f16e>
   PrefabRemaps:
     []
@@ -2769,6 +2775,7 @@
   Enabled: true
   ScriptAsset: !<reference> e1a4a017-f9b3-44ce-9c5c-04aca0f32467
   ScriptInputsDefault:
+    pathDotMeshDiameter: true
     demoMode: true
     reduceMotionDefault: true
   ScriptTypesDefault:
@@ -2776,6 +2783,9 @@
   ScriptInputs:
     "":
       camera: !<reference.SceneObject> 00000000-0000-0065-0000-000000000064
+      pathDotMesh: !<reference.RenderMesh> f1f50877-d81e-4e26-9666-7d5ba158e113
+      pathDotMaterial: !<reference.Material> 882e407b-865e-4e18-9703-58e62b6ad44d
+      pathDotMeshDiameter: !<float> 2.000000
       demoMode: true
       reduceMotionDefault: true
   ScriptTypes:
