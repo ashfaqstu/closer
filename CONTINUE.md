@@ -2,48 +2,35 @@
 
 Deadline **7 Dec 2026, 5 PM ET**. Live Review **3 Dec, 12 PM ET** (post a WIP clip to Discord `#devpost-learn-feedback` before then).
 
-## Where things stand (end of 1 Dec, session 2)
+## Where things stand (end of 2 Dec, session B)
 
-- ✅ T1 core: 62/62 tests (`cd core && npm run check`). Chosen wow: Sign Path to Partner.
-- ✅ Toolchain verified by CLAD's router gate through the MCP: Lens Studio 5.25.1.26112106, the repo's `closer.esproj` open, target Spectacles, packages **InteractionKit / UIKit / Motion 4.0** (new names, not legacy `Spectacles*`).
-- **Decision (2 Dec): build without signing in.** You chose to finish as much as possible unsigned and add the sign-in features only if the SPECS account gets verified (the phone number is saved but can't be verified in your country). Until then the build **defaults to the fallbacks**: quick-phrase chips + a labelled "Say: My name is Rafi" demo button instead of ASR; the deterministic phrase resolver instead of Remote Service Gateway; primitives, line-art glyph tiles and offline `build-sfx`/`build-music` sounds instead of AI-generated meshes/images. Keep thin adapter hooks (`conversation.asr(text, isFinal)`) so ASR/RSG can be plugged in later without touching the UI.
-- ✅ `plan-lens` skill restored (files were deleted from disk, cause unknown; now also a plain copy in `.claude/skills/`).
-- ⏳ Next: T2 plan-lens interview (yours), then T3→T6 build.
+- ✅ T1 core: 62/62 tests (`cd core && npm run check`). Synced copy is now **committed** in `Assets/Scripts/CloserCore` so the Lens compiles from a clone (edit `core/src`, then `npm run sync:lens`).
+- ✅ T2 brief: `devpost/design-brief.md` (commit `9be033c`).
+- ✅ T3 basic flow (commit `a0aacba`): one `CloserController` owns the `Conversation` and renders from `snapshot()`. 23 scene hosts under `Closer` in `Scene.scene`, 24 UIKit buttons, labelled Scripted Partner, consent, sign card + 5 chips + DEMO/UNREVIEWED, Sign Path, letter strip (confidence rings, dashed "?" tile, Ask to repeat), glyph tiles, thread, Now pill, settings.
+- ✅ T4 part (commit `50495dc`): Sign Path drawn as additive light (`PathGlow` material), readable Now pill, 4 spatial earcons from `build-sfx`.
+- **LEAF (preview):** C1–C5 pass (every done criterion). C6 IK reach **fails**: the IK arm reaches the Their-turn toggle (57 cm) and Hello chip (51 cm) but not the Thank-you chip (54 cm, far right) or Got it (57 cm, low centre). Design decision pending (hand zone at 55 cm vs reach).
+- **Decision (2 Dec): no sign-in.** Fallbacks by default: quick phrases + "DEMO · Say: My name is Rafi" feed the `asr(text, isFinal)` hook; no ASR, RSG or AI meshes/images.
+- **Known gaps (from the brief):** glyph tiles are text (letter + handshape note), not line art yet; no MAYA "fuse into chip" animation; no highlight sweep / top-left-bright rim; hand zone is wider than the Specs field of view (side columns cut off at the edges); from the wearer's eyes the THANK-YOU path is seen end-on (a sideways step shows the arc).
+- ⚠ `.agents/skills/plan-lens/*` is deleted on disk again (cause unknown; not committed). Restore with `git checkout -- .agents` if you need it.
+- ⚠ If Lens Studio's preview helper installs packages, a dialog can block Lens Studio until you accept it (cost 54 min on 2 Dec).
 - ⚠ Before submitting: invite testing@devpost.com and jholmes@devpost.com to the private repo.
 
 ## Do these by hand first
 
-1. ✅ Done: `.agents` restored. `.claude/skills/plan-lens` is now a plain local copy (gitignored) instead of the junction, which had stopped resolving. If `plan-lens` ever goes missing again, re-copy `.agents/skills/plan-lens` there.
-2. Keep `closer\closer.esproj` open in Lens Studio. Signing in is optional for now (see the decision above).
-3. Start Claude **inside `closer\`** (*File > Show Project in Terminal* → `claude`). Check that `/mcp` shows `lens-studio` and that `plan-lens` is in the skill list.
+1. Open `closer\closer.esproj` in Lens Studio, then start Claude **inside `closer\`** (*File > Show Project in Terminal* → `claude`). Check `/mcp` shows `lens-studio`.
+2. Walk it in Interactive Preview (brief → "After the build: judge it"), and decide the C6 reach question in design terms.
 
-## Session A: plan-lens (paste this)
-
-```
-Closer project (Learn AR with SPECS). Read only CONTINUE.md. Don't read other docs
-unless the plan-lens skill needs a fact; docs/EXPERIENCE.md is the design source.
-Run plan-lens now. It's learner-led, so I answer the interview myself (I prepared with
-docs/PLAN_LENS_PREP.md). When I approve the brief: commit devpost/design-brief.md,
-add a row to the docs/BUILD_STORY.md usage table and fill docs/SPONSOR_TECH.md row 1
-with real numbers (interview minutes, done-criteria count, scope cuts). No AI co-author
-lines in commits. Then update CONTINUE.md and stop.
-```
-
-## Session B: build T3→T6 (paste this, after clearing the chat)
+## Session C: finish T4–T6 (paste this)
 
 ```
-Read devpost/design-brief.md and build it for SPECS. Follow the brief closely. Get the
-basic flow working first, then add detail. Write and run LEAF tests for each done
-criterion, and tell me which pass.
-Context (read only when needed): ROADMAP.md sections T3–T6 for the task list;
-docs/EXPERIENCE.md §3–5 for placement/visuals. Use the tested core: `cd core && npm run
-sync:lens` → Assets/Scripts/CloserCore, with one CloserController component that owns a
-Conversation and renders from snapshot(); the UI never decides what is final.
-Packages are the 4.0 InteractionKit/UIKit (not legacy Spectacles*).
-Lens Studio is NOT signed in (by choice): don't use ASR, Remote Service Gateway, or
-AI mesh/image generation. Use the fallbacks in CONTINUE.md and keep the ASR hook.
-Rules: no AI co-author lines in commits; log every Snap tool use with real numbers in
-docs/BUILD_STORY.md (usage table) and docs/SPONSOR_TECH.md; never invent metrics.
-Commit after each tier. When context gets full, stop at a clean point, commit, and
-update CONTINUE.md with a short prompt for the next session.
+Closer project. Read CONTINUE.md, then devpost/design-brief.md only as needed.
+Lens is built (T3 + part of T4); LEAF C1–C5 pass, C6 IK reach fails.
+1) Apply my design notes: <your notes, e.g. "hand zone at 45 cm" or "keep 55 cm">,
+   then re-run all 6 LEAF scenarios (run_leaf_scenario c1…c6) and report.
+2) Close the known gaps in CONTINUE.md, most visible first: line-art glyph tiles
+   (SVG → ConvertSvgToTexture, no AI), MAYA fuse-into-chip, highlight sweep +
+   top-left rim, fit the hand zone in the Specs field of view.
+Same rules: no sign-in features, keep the asr() hook, no AI co-author lines,
+log every Snap tool use with real numbers in docs/BUILD_STORY.md and
+docs/SPONSOR_TECH.md, commit after each tier, update CONTINUE.md when stopping.
 ```

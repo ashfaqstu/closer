@@ -74,7 +74,10 @@ We built from `devpost/design-brief.md` with CLAD, through the Lens Studio MCP, 
 - **LEAF found a reach problem.** An IK arm reached the Their-turn toggle (57 cm) and, after we pulled the phrase grid 5 cm closer, the Hello chip (51 cm), but could not converge on the Thank-you chip (54 cm, far right) or Got it (57 cm, low centre). That is a design question about the 55 cm hand zone, left for the judging pass.
 - **Lost time.** Lens Studio sat blocked for 54 minutes (11:20 to 12:14 by its log) on a dialog that appeared when the preview helper installed LEAF and Bitmoji 3D. Nothing could compile until it was accepted by hand.
 
-**Evidence:** LEAF results C1–C5 pass, C6 fails (log lines `[LEAF] C…`); commit for T3.
+- **Looking at it changed the design.** The first preview capture showed the THANK-YOU path as a column of grey discs covering the card ("Tha▮you"): seen from your own eyes, a path from your chin toward the partner runs straight through the card. On the additive Specs display light can't hide anything, so the path is now drawn as light (additive, no depth write) and the card text stays readable under it. UIKit shapes couldn't do this, so the dots are small spheres with their own `PathGlow` material.
+- **Earcons wired.** The four `build-sfx` sounds now play as spatial audio from where the thing is: letter tick and unclear from the partner, whoosh at the hands, confirm chime from the thread.
+
+**Evidence:** LEAF results C1–C5 pass, C6 fails (log lines `[LEAF] C…`); commits `a0aacba` (T3) and `50495dc` (T4 part).
 
 ---
 
@@ -102,3 +105,6 @@ Every time a Snap or Devpost tool does real work, it gets a row here. These numb
 | 2 Dec | Preview measurement | Text calibration via `Text.getBoundingBox` | size 100 → cap 2.842 cm (35.2 units/cm) | `Look.ts` |
 | 2 Dec | LEAF 4.0.0 (preview) | Ran one scenario per done criterion + IK reach | C1–C5 pass; C6 IK reach fails on 2 of 4 targets; 1 Lens bug caught and fixed | `[LEAF]` log lines |
 | 2 Dec | CLAD `build-sfx` | 4 offline earcons (letter tick, unclear two-note down, confirm chime, card whoosh) | 4 WAVs, 0.08–2.0 s; not yet wired | `Assets/GeneratedSFX/` |
+| 2 Dec | Lens Studio MCP (all tools, main agent) | T4 part: path material, earcons, Audio Listener, re-runs | 36 more calls (91 this session) | session log |
+| 2 Dec | Lens Studio MCP `CapturePanelScreenshotTool` | Looked at the preview after LEAF passed | Found the Sign Path hiding the card text; fixed | commit `50495dc` |
+| 2 Dec | LEAF 4.0.0 (preview) | Full re-run after T4 changes | C1–C5 pass; C6 IK reach fails (Thank-you chip 54 cm, Got it 57 cm) | `[LEAF]` log lines |
