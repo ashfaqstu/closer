@@ -1,0 +1,53 @@
+- !<AssetImportMetadata/45de145e-2cb4-4f12-bfe5-cc14f582cc1f>
+  ImportedAssetIds:
+    TypeScriptAsset: !<reference> e1a4a017-f9b3-44ce-9c5c-04aca0f32467
+  ImporterName: TypeScriptAssetImporter
+  PrimaryAsset: !<reference> e1a4a017-f9b3-44ce-9c5c-04aca0f32467
+  PackageType: NotAPackage
+  LegacyPackagePolicy: ~
+  ExtraData:
+    {}
+  AssetDataMap:
+    TypeScriptAsset: !<own> a711a3c0-2ceb-45c8-959e-9ae78ba4c3c9
+  DependentFiles:
+    []
+  ImporterSettings: !<AssetImporterSettings>
+    {}
+  CompressionSettings: !<own> 00000000-0000-0000-0000-000000000000
+- !<TypeScriptAssetData/a711a3c0-2ceb-45c8-959e-9ae78ba4c3c9>
+  SvgIcon: ""
+  SetupScript:
+    code: ""
+  Description: ""
+  VersionMajor: 0
+  VersionMinor: 0
+  VersionPatch: 0
+  VersionPrerelease: ""
+  UpdateOrder: 0
+  RunInEditor: false
+  ComponentUid: 3544cbac-28bb-4d96-b09c-ba6d85ebb563
+  ExportUid: 00000000-0000-0000-0000-000000000000
+  PackagePolicy: CanBeUnpacked
+  ScriptInputsHidden:
+    camera: false
+    demoMode: false
+    reduceMotionDefault: false
+  ScriptTypesHidden:
+    {}
+  ReadMe: !<reference> 00000000-0000-0000-0000-000000000000
+  DeclarationFile: !<reference> 00000000-0000-0000-0000-000000000000
+  Tags:
+    []
+  Attachments:
+    []
+  DefaultScriptInputs:
+    - camera: !<reference.SceneObject> 00000000-0000-0000-0000-000000000000
+      demoMode: true
+      reduceMotionDefault: true
+  ScriptTypes:
+    -
+      {}
+  InputLines:
+    - '// @input SceneObject camera {"hint":"The Specs camera (head pose for placement and the Sign Path)."}'
+    - '// @input bool demoMode = true {"hint":"Badge results DEMO and allow UNREVIEWED cards (preview build)."}'
+    - '// @input bool reduceMotionDefault = true {"hint":"Reduce motion: letters fade in, no comet or highlight sweep. On by default (brief)."}'

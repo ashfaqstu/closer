@@ -62,6 +62,20 @@ Two things to fix before building: Lens Studio reports **not signed in** for SPE
 
 **Evidence:** router gate output in the session log, `npm run check` 62/62.
 
+## Chapter 7: The first clickable Lens (2 Dec, T3)
+
+We built from `devpost/design-brief.md` with CLAD, through the Lens Studio MCP, without signing in (fallbacks by default).
+
+- **One brain, one controller.** The tested core is synced into `Assets/Scripts/CloserCore`. One `CloserController` owns a `Conversation` and redraws everything from `snapshot()`. Buttons only send commands; the core decides what is true and final.
+- **Scene a human can edit.** 23 named host objects (start, consent, hand zone, glyph tiles, partner, letter strip, thread, Now pill, Sign Path) were authored in `Scene.scene` with one VirtualScene apply. The script attaches 24 UIKit buttons to those hosts and fails closed if a host is missing.
+- **Stand-ins, labelled.** A luminous "Simulated partner — DEMO" silhouette at 120 cm plays the MAYA clip into the real letter logic. "DEMO · Say: My name is Rafi" goes through the same `asr(text, isFinal)` hook a live ASR module would use.
+- **Two preview lessons.** (1) The display is additive: a "10 % amber" fill rendered as solid amber until we dimmed the colour itself (premultiplied RGB). (2) Text size is not centimetres: we measured it in preview (size 100 → "H" cap height 2.842 cm, so 35.2 units per cm) and size all text from that.
+- **LEAF caught a real bug.** In criterion 3, after "Ask to repeat" the clip fed one frame and stopped again, because the core stays "unclear" until the next letter lands. The player now holds only when the core *newly* reports unclear.
+- **LEAF found a reach problem.** An IK arm reached the Their-turn toggle (57 cm) and, after we pulled the phrase grid 5 cm closer, the Hello chip (51 cm), but could not converge on the Thank-you chip (54 cm, far right) or Got it (57 cm, low centre). That is a design question about the 55 cm hand zone, left for the judging pass.
+- **Lost time.** Lens Studio sat blocked for 54 minutes (11:20 to 12:14 by its log) on a dialog that appeared when the preview helper installed LEAF and Bitmoji 3D. Nothing could compile until it was accepted by hand.
+
+**Evidence:** LEAF results C1–C5 pass, C6 fails (log lines `[LEAF] C…`); commit for T3.
+
 ---
 
 ## Tool usage log
@@ -80,3 +94,11 @@ Every time a Snap or Devpost tool does real work, it gets a row here. These numb
 | 1 Dec | CLAD `lens-studio-router` (gate) | Environment gate via MCP `ExecuteEditorCode` (gate-diagnose) | LS 5.25.1.26112106, project matched, target Spectacles, signed in: no | session log |
 | 1 Dec | Lens Studio MCP `ListInstalledPackagesTool` | Listed project packages | 4 packages, all v4.0.0 (InteractionKit, UIKit, Motion, 1 unnamed) | session log |
 | 1 Dec | Vitest (core) | Re-run before planning | 62/62 pass | `npm run check` |
+| 2 Dec | CLAD `lens-studio-router` (gate) | Gate via MCP `ExecuteEditorCode` | LS 5.25.1.26112106, project matched, target Spectacles, signed in: no (built on fallbacks) | session log |
+| 2 Dec | CLAD `step-init` agent | Validated Specs setup (camera, DeviceTracking, IK/UIKit 4.0) | OK, nothing changed; 9 tool uses, 38 s | `.clad/steps/init.json` (local) |
+| 2 Dec | CLAD skills `specs-build-ui`, `specs-leaf-write-scenarios`, `specs-leaf-install-packages` | UIKit 4.0 contract, LEAF API and install check used to write the UI and tests | 24 UIKit buttons; 6 LEAF scenarios | `Assets/Scripts/Closer`, `Assets/Tests/Leaf` |
+| 2 Dec | Lens Studio MCP `VirtualScene` | Authored the scene hosts, then `LeafIndex` | 23 host objects + 1 test object | `Assets/Scene.scene` |
+| 2 Dec | Lens Studio MCP (all tools, main agent) | Compile, run, logs, captures, scene edits, LEAF runs in T3 | 55 calls (counted from the session transcript), 12 of them timed out while Lens Studio was blocked | session log |
+| 2 Dec | Preview measurement | Text calibration via `Text.getBoundingBox` | size 100 → cap 2.842 cm (35.2 units/cm) | `Look.ts` |
+| 2 Dec | LEAF 4.0.0 (preview) | Ran one scenario per done criterion + IK reach | C1–C5 pass; C6 IK reach fails on 2 of 4 targets; 1 Lens bug caught and fixed | `[LEAF]` log lines |
+| 2 Dec | CLAD `build-sfx` | 4 offline earcons (letter tick, unclear two-note down, confirm chime, card whoosh) | 4 WAVs, 0.08–2.0 s; not yet wired | `Assets/GeneratedSFX/` |

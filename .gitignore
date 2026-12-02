@@ -26,10 +26,14 @@ coverage/
 Cache/
 *.lspkg.tmp
 
-# Synced copy of core/src; regenerate with `cd core && npm run sync:lens`.
-# Kept out of git so the tested source in core/ is the single source of truth.
-# Remove this line if CLAD needs the synced files committed for judges.
-Assets/Scripts/CloserCore/
+# Assets/Scripts/CloserCore/ is a synced copy of core/src (`cd core && npm run sync:lens`).
+# It IS committed: the Lens project must compile straight from a clone for judges.
+# Edit core/src, never the copy.
+
+# CLAD / Lens Studio MCP scratch files
+.clad/
+.virtual-scene.json
+.virtual-scene.runtime.json
 
 # OS / editor
 .DS_Store
@@ -60,3 +64,6 @@ ls-live-instance.json.tmp
 .codex/
 .cursor/
 *.esproj.*.lock
+
+# Added by Lens Studio (LEAF plugin)
+leaf_plugin_settings.json
