@@ -249,9 +249,13 @@ describe('sign coach', () => {
     const c = new SignCoach(600);
     c.start('Y');
     c.update(f('Y'), 400);
-    const s = c.update(f('I'), 16);
-    expect(s.hold).toBe(0);
+    // A one-frame mismatch (webcam jitter) pauses the hold…
+    let s = c.update(f('I'), 16);
+    expect(s.heldMs).toBe(400);
     expect(s.tip).toBe('Stick your thumb out to the side');
+    // …a real one (over the 200 ms grace) resets it.
+    s = c.update(f('I'), 200);
+    expect(s.hold).toBe(0);
   });
 
   it('survives a short tracking drop but not a long one', () => {

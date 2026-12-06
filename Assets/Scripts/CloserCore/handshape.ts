@@ -72,7 +72,8 @@ export const HANDSHAPE_TUNING = {
   extendedAt: 0.82,
   curledAt: 0.75,
   thumbOutReach: 0.9,
-  thumbSideAlong: 0.2,
+  // Webcam A (palm to camera): thumb at the side reads along 0.0–0.17, flickering to 0.21–0.34.
+  thumbSideAlong: 0.32,
   thumbUnderAlong: 0.55,
   // A thumb resting across a fist sits 0.37–0.42 palm widths from the index tip: not a touch.
   touchGap: 0.3,
@@ -312,13 +313,16 @@ export interface CoachState {
 /**
  * Coaches one word. A letter counts once the right shape is held for
  * `holdMs`, so a hand passing through a shape by accident doesn't count.
- * Short tracking drops (under `graceMs`) don't reset the hold.
+ * Short tracking drops and short mismatches (under `graceMs`, e.g. webcam
+ * jitter flicking one check for a frame or two) pause the hold instead of
+ * resetting it.
  */
 export class SignCoach {
   private word = '';
   private i = 0;
   private held = 0;
   private lost = 0;
+  private miss = 0;
 
   constructor(
     private readonly holdMs = 600,
@@ -330,6 +334,7 @@ export class SignCoach {
     this.i = 0;
     this.held = 0;
     this.lost = 0;
+    this.miss = 0;
     return this.state(null, false, false);
   }
 
@@ -354,11 +359,17 @@ export class SignCoach {
       // Unsupported letter: nothing to check, let the user move on.
       return this.state(r, false, true);
     }
-    if (r.ok) this.held += dtMs;
-    else this.held = 0;
+    if (r.ok) {
+      this.held += dtMs;
+      this.miss = 0;
+    } else {
+      this.miss += dtMs;
+      if (this.miss > this.graceMs) this.held = 0;
+    }
     if (this.held >= this.holdMs) {
       this.i++;
       this.held = 0;
+      this.miss = 0;
       const s = this.state(r, true, true);
       return s;
     }

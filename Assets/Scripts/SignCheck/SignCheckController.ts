@@ -27,6 +27,7 @@ import { additive, child, label, setLocal, withAlpha, MINT, AMBER, TEXT } from "
 import { glass, Glass } from "./Glass";
 
 const WORDS = ["RAFI", "MAYA"];
+const SMOOTH = 0.45; // share of the new joint position used each frame
 const DESIGN_W = 24; // HUD is laid out 24 cm wide, then scaled to fit the camera's view
 const JOINT_NAMES: Record<keyof HandJoints, string[]> = {
   wrist: ["wrist"],
@@ -83,6 +84,7 @@ export class SignCheckController extends BaseScriptComponent {
   features: HandFeatures | null = null;
   seen: string | null = null;
 
+  private smooth: Record<string, P3> = {};
   private trackers: { t: ObjectTracking3D; joints: Record<string, SceneObject>; side: string }[] = [];
   /** Which hand is being read: "right", "left" or "". */
   hand = "";
@@ -191,13 +193,23 @@ export class SignCheckController extends BaseScriptComponent {
     const was = this.hand;
     this.hand = tr ? tr.side : "";
     if (this.hand !== was) print(`[SignCheck] hand: ${this.hand || "none"}`);
-    if (!tr) return null;
+    if (!tr) {
+      this.smooth = {};
+      return null;
+    }
+    if (this.hand !== was) this.smooth = {};
     const out: Partial<HandJoints> = {};
     for (const k of Object.keys(JOINT_NAMES) as (keyof HandJoints)[]) {
       const pts: P3[] = [];
       for (const n of JOINT_NAMES[k]) {
         const w = tr.joints[n].getTransform().getWorldPosition();
-        pts.push({ x: w.x, y: w.y, z: w.z });
+        // Light smoothing: webcam joints jitter ~0.1 in extension frame to frame.
+        const prev = this.smooth[n];
+        const p = prev
+          ? { x: prev.x + (w.x - prev.x) * SMOOTH, y: prev.y + (w.y - prev.y) * SMOOTH, z: prev.z + (w.z - prev.z) * SMOOTH }
+          : { x: w.x, y: w.y, z: w.z };
+        this.smooth[n] = p;
+        pts.push(p);
       }
       (out as Record<string, unknown>)[k] = k === "wrist" ? pts[0] : pts;
     }
