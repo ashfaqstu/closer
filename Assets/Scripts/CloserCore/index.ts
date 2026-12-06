@@ -6,3 +6,4 @@ export * from './letterBuffer';
 export * from './scriptedPartner';
 export * from './signPath';
 export * from './conversation';
+export * from './handshape';
