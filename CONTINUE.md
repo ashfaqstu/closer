@@ -4,7 +4,8 @@ Deadline **7 Dec 2026, 5 PM ET**. Next-session prompt: [NEXT_SESSION.md](NEXT_SE
 
 ## State at end of 6 Dec (all committed, last commit on `main`)
 
-- **Core** (`core/`, run `npm run check`): 88/88 tests. `handshape.ts` = letter checker (A B F I L M R U V W Y), pinch detector, `SignCoach` (hold 600 ms, 200 ms grace). Edit `core/src`, then `npm run sync:lens`.
+- **7 Dec (commit `a1a4a92`):** HUD reworked after user test: buttons Again / Skip / Word moved to the **top** (forehead cam loses the hand near the bottom), pinch counts in any hand shape but only over a button (`PinchDetector(…, { anyShape: true })`, on 0.30 / off 0.45), **hold the ring on a button 1.1 s** also presses it (mint fill shows progress; paused while a letter is being held), coach card + "Looks like" card in one row, bigger checks text, hand picture transparent (`blendMode = 1`). Not yet re-tested by the user on webcam.
+- **Core** (`core/`, run `npm run check`): 89/89 tests. `handshape.ts` = letter checker (A B F I L M R U V W Y), pinch detector, `SignCoach` (hold 600 ms, 200 ms grace). Edit `core/src`, then `npm run sync:lens`.
 - **Sign checker Lens (WORKS, user-tested on laptop webcam):** `Assets/Scripts/SignCheck/` (`SignCheckController.ts`, `Glass.ts`). Scene object `SignCheck` + `Camera Object/Effects/SignHandTracker` (right + left `ObjectTracking3D`, **Attachment** mode — other modes collapse joints). HUD: glass coach card (letter, how-to, live per-finger ✓/✗, fix tip, hold bar), "LOOKS LIKE" line-art card (11 PNGs in `Assets/SignCheck/Handshapes`, made by `core/scripts/handshape-svgs.mjs` → ConvertSvgToTexture), "I see: X" pill, pinch cursor, buttons Again / Skip / Word (RAFI ↔ MAYA).
 - **Test-mode scene switches (undo for Specs):** `Closer` root disabled, `InteractionKit` root disabled (IK throws on phone/webcam previews), Preview 1 = phone device + Webcam. For Specs: re-enable both, set preview to SPECS, disable `SignCheck`.
 - **Browser demo** of the full introduction story: `demo/index.html` (approved by user as the concept).
@@ -20,7 +21,7 @@ Deadline **7 Dec 2026, 5 PM ET**. Next-session prompt: [NEXT_SESSION.md](NEXT_SE
 ## Next (pick in order)
 
 1. User test on the forehead phone (DroidCam with Start Virtual Camera) and tune any stuck letter from the `see:` log lines.
-2. Bigger text on the coach card checks row; transparent background for the hand images (currently black square).
+2. ~~Bigger checks text; transparent hand images~~ done 7 Dec.
 3. Join the sign checker into the introduction flow (wearer signs RAFI → checker confirms) and restore Specs mode.
 4. T7–T9: demo video < 3 min (YouTube), README evidence, repo public or invite testing@devpost.com + jholmes@devpost.com.
 
