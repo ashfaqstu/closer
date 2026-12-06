@@ -27,6 +27,20 @@ import { additive, child, label, setLocal, withAlpha, MINT, AMBER, TEXT } from "
 import { glass, Glass } from "./Glass";
 
 const WORDS = ["RAFI", "MAYA"];
+/** Line-art reference for each letter (front view, as the other person sees your hand). */
+const HAND_TEX: Record<string, Texture> = {
+  A: requireAsset("../../SignCheck/Handshapes/Hand_A_247x256.png") as Texture,
+  B: requireAsset("../../SignCheck/Handshapes/Hand_B_247x256.png") as Texture,
+  F: requireAsset("../../SignCheck/Handshapes/Hand_F_247x256.png") as Texture,
+  I: requireAsset("../../SignCheck/Handshapes/Hand_I_247x256.png") as Texture,
+  L: requireAsset("../../SignCheck/Handshapes/Hand_L_247x256.png") as Texture,
+  M: requireAsset("../../SignCheck/Handshapes/Hand_M_247x256.png") as Texture,
+  R: requireAsset("../../SignCheck/Handshapes/Hand_R_247x256.png") as Texture,
+  U: requireAsset("../../SignCheck/Handshapes/Hand_U_247x256.png") as Texture,
+  V: requireAsset("../../SignCheck/Handshapes/Hand_V_247x256.png") as Texture,
+  W: requireAsset("../../SignCheck/Handshapes/Hand_W_247x256.png") as Texture,
+  Y: requireAsset("../../SignCheck/Handshapes/Hand_Y_247x256.png") as Texture,
+};
 const SMOOTH = 0.45; // share of the new joint position used each frame
 const DESIGN_W = 24; // HUD is laid out 24 cm wide, then scaled to fit the camera's view
 const JOINT_NAMES: Record<keyof HandJoints, string[]> = {
@@ -110,6 +124,10 @@ export class SignCheckController extends BaseScriptComponent {
   private checkTexts: Text[] = [];
   private holdBar: RoundedRectangle;
   private holdBarObj: SceneObject;
+  private refImage: RoundedRectangle;
+  private refImageObj: SceneObject;
+  private refLetter: Text;
+  private refShown = "";
   private celebrate = 0;
   private doneLogged = false;
 
@@ -331,7 +349,26 @@ export class SignCheckController extends BaseScriptComponent {
 
     // What the camera sees, just under the card.
     const seeG = glass(this.hud, "SeePill", 11, 1.8, { radius: 0.9, shadow: false });
-    setLocal(seeG.obj, 0, cardY - cardH / 2 - 1.5, 0);
+    setLocal(seeG.obj, 5.5, cardY - cardH / 2 - 1.5, 0);
+
+    // Reference card on the left: a picture of the target handshape.
+    const refW = 8.4, refH = 10.6;
+    const ref = glass(this.hud, "HandRefCard", refW, refH, { radius: 1.2 });
+    setLocal(ref.obj, -DESIGN_W / 2 + refW / 2 + 0.3, cardY - cardH / 2 - 1.2 - refH / 2, 0);
+    const refCap = label(ref.obj, "HandRefCaption", "LOOKS LIKE", 0.38, { color: withAlpha(TEXT, 0.7), boxW: 8 });
+    setLocal(refCap.getSceneObject(), 0, refH / 2 - 0.8, 0.1);
+    this.refLetter = label(ref.obj, "HandRefLetter", "R", 0.9, { color: TEXT, boxW: 3 });
+    setLocal(this.refLetter.getSceneObject(), -refW / 2 + 1.1, refH / 2 - 1.0, 0.1);
+    this.refImageObj = child(ref.obj, "HandRefImage");
+    setLocal(this.refImageObj, 0, -0.3, 0.08);
+    this.refImage = this.refImageObj.createComponent(RoundedRectangle.getTypeName()) as RoundedRectangle;
+    this.refImage.size = new vec2(7.3, 7.56);
+    this.refImage.cornerRadius = 0.6;
+    this.refImage.useTexture = true;
+    this.refImage.textureMode = "Stretch";
+    this.refImage.border = false;
+    const refNote = label(ref.obj, "HandRefNote", "as the other person sees it", 0.3, { color: withAlpha(TEXT, 0.6), boxW: 8 });
+    setLocal(refNote.getSceneObject(), 0, -refH / 2 + 0.6, 0.1);
     this.seeText = label(seeG.obj, "SeeText", "", 0.55, { boxW: 10.5 });
     setLocal(this.seeText.getSceneObject(), 0, 0, 0.1);
 
@@ -411,6 +448,15 @@ export class SignCheckController extends BaseScriptComponent {
       const w = Math.max(0.35, 4 * s.hold);
       this.holdBar.size = new vec2(w, 0.35);
       setLocal(this.holdBarObj, -8.3 - 2 + w / 2, -1.3, 0.08);
+    }
+
+    const refKey = s.done ? "" : s.target;
+    if (refKey !== this.refShown) {
+      this.refShown = refKey;
+      const tex = HAND_TEX[refKey];
+      this.refImageObj.enabled = !!tex;
+      if (tex) this.refImage.texture = tex;
+      this.refLetter.text = refKey || "✓";
     }
 
     if (!this.features) this.seeText.text = "No hand yet · hold it up in front of you";
