@@ -131,3 +131,10 @@ Every time a Snap or Devpost tool does real work, it gets a row here. These numb
 | 2 Dec | LEAF 4.0.0 (preview) | Full re-run after T4 changes | C1–C5 pass; C6 IK reach fails (Thank-you chip 54 cm, Got it 57 cm) | `[LEAF]` log lines |
 | 3 Dec | CLAD `ls-studio-recover` | Relaunched Lens Studio after it closed | Back on port 50040 in 71 s, 42 MCP tools; this session's client stayed disconnected | session log |
 | 3 Dec | Lens Studio compile (file watcher) | Checked every edit without MCP | 4 of 4 compiles succeeded, no runtime errors at start | Lens Studio log |
+| 6 Dec | Vitest (core) | Handshape checker, pinch detector, letter coach | 88/88 pass (26 new) | `npm run check` |
+| 6 Dec | Lens Studio 3D Hand Tracking (`HandObjectTracking3DPreset`) | Own-hand sign checker; joints read via attachment points | Joints only move in **Attachment** mode (other modes left all 21 points at one position) | commit `9b68a50` |
+| 6 Dec | Preview sample video "Hand Gestures" | Tuned thresholds on real tracking | straight fingers 0.94–0.99, folded 0.49–0.70; A, V, U read correctly; fist no longer counts as a pinch | `[SignCheck] see:` log lines |
+| 6 Dec | Preview webcam (laptop) | User tested live | A recognized on both hands; flicker fixed with smoothing + 200 ms grace | commit `c4de03e` |
+| 6 Dec | Lens Studio MCP `ConvertSvgToTexture` | Line-art handshape references (no AI) | 11 textures, 247×256 | `Assets/SignCheck/Handshapes`, commit `398cd1b` |
+| 6 Dec | Lens Studio MCP (all tools, main agent) | Scene wiring, preview config, logs, captures, conversions | 61 calls (hand count from the session transcript) | session log |
+| 6 Dec | Preview webcam input | Phone as head camera | Windows Virtual Camera (Phone Link) cannot be opened by Lens Studio; DroidCam needs its virtual output started | Lens Studio log `StreamGrabber::open` |

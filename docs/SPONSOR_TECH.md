@@ -28,6 +28,7 @@ Legend: **REQ** = required by the rules · **JUDGED** = named in the judging cri
 | 16 | **SPECS design guidance** (positioning and sizing, designing for movement) | ASSIST | Every placement number in [EXPERIENCE.md](EXPERIENCE.md) §5 | Comfort and readability | Elements checked against the usable-area table: — / — | Placement table |
 | 17 | **SPECS sample projects** | ASSIST | Reference for SIK/UI Kit patterns | Faster, idiomatic build | Samples referenced: — | Links in README |
 | 18 | **Devpost Discord + Live Project Review (3 Dec)** | ASSIST | Feedback on design against the judging criteria | An outside check before the deadline | Changes made from feedback: — | Note what changed and why |
+| 19 | **3D Hand Tracking** (`ObjectTracking3D` + Hand Tracking 3D asset) | CORE (practice mode) | Sign checker: reads the wearer's own handshape and coaches each letter | Lets a hearing learner check their fingerspelling without a teacher | Letters checked: 11 · Tested live on laptop webcam (A recognized) and on the sample video (A, V, U) | `[SignCheck]` log lines, commit `9b68a50` |
 
 ## How we show it
 

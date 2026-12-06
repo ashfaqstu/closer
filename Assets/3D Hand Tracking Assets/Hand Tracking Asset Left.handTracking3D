@@ -53,5 +53,5 @@
       parentPoint: pinky-1
     - name: pinky-3
       parentPoint: pinky-2
-  HandType: Right
+  HandType: Left
   TrackingScope: !<reference> 00000000-0000-0000-0000-000000000000
