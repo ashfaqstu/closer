@@ -67,16 +67,19 @@ export interface HandFeatures {
 
 /** Tunable thresholds (kept together so they can be adjusted against real tracking). */
 export const HANDSHAPE_TUNING = {
-  extendedAt: 0.85,
-  curledAt: 0.72,
-  thumbOutReach: 0.95,
+  // Tuned on Lens Studio 3D hand tracking (sample "Hand Gestures" clip, 6 Dec):
+  // straight fingers read 0.94–0.99, folded 0.49–0.70 (little finger folds least).
+  extendedAt: 0.82,
+  curledAt: 0.75,
+  thumbOutReach: 0.9,
   thumbSideAlong: 0.2,
   thumbUnderAlong: 0.55,
-  touchGap: 0.4,
+  // A thumb resting across a fist sits 0.37–0.42 palm widths from the index tip: not a touch.
+  touchGap: 0.3,
   spreadDeg: 12,
   crossMargin: 0.05,
-  pinchOn: 0.3,
-  pinchOff: 0.45,
+  pinchOn: 0.25,
+  pinchOff: 0.4,
 };
 
 // ---- small vector helpers (not exported: signPath exports its own) ----
@@ -265,6 +268,7 @@ export interface PinchState {
 /**
  * Thumb-to-index pinch with hysteresis. A pinch with the other three fingers
  * fully straight is the F handshape (or "OK"), not a click, so it is ignored.
+ * So is a fist (index folded into the palm): the thumb rests near the index there.
  */
 export class PinchDetector {
   private isDown = false;
@@ -275,7 +279,8 @@ export class PinchDetector {
     if (!f) this.isDown = false;
     else {
       const fShape = f.state.middle === 'extended' && f.state.ring === 'extended' && f.state.pinky === 'extended';
-      if (!this.isDown) this.isDown = f.pinchGap <= this.t.pinchOn && !fShape;
+      const fist = f.state.index === 'curled';
+      if (!this.isDown) this.isDown = f.pinchGap <= this.t.pinchOn && !fShape && !fist;
       else this.isDown = f.pinchGap < this.t.pinchOff;
     }
     return { down: this.isDown, pressed: this.isDown && !was, released: !this.isDown && was };

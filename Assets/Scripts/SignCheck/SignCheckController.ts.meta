@@ -25,11 +25,16 @@
   VersionPrerelease: ""
   UpdateOrder: 0
   RunInEditor: false
-  ComponentUid: 00000000-0000-0000-0000-000000000000
+  ComponentUid: 6fe46d66-c717-4a5b-b23d-13b2f031948c
   ExportUid: 00000000-0000-0000-0000-000000000000
   PackagePolicy: CanBeUnpacked
   ScriptInputsHidden:
-    {}
+    camera: false
+    doneSound: false
+    handTracker: false
+    handTrackerLeft: false
+    hudDistance: false
+    matchSound: false
   ScriptTypesHidden:
     {}
   ReadMe: !<reference> 00000000-0000-0000-0000-000000000000
@@ -39,10 +44,19 @@
   Attachments:
     []
   DefaultScriptInputs:
-    -
-      {}
+    - camera: !<reference.Camera> 00000000-0000-0000-0000-000000000000
+      handTracker: !<reference.ObjectTracking3D> 00000000-0000-0000-0000-000000000000
+      handTrackerLeft: !<reference.ObjectTracking3D> 00000000-0000-0000-0000-000000000000
+      hudDistance: !<float> 45.000000
+      matchSound: !<reference.AudioTrackAsset> 00000000-0000-0000-0000-000000000000
+      doneSound: !<reference.AudioTrackAsset> 00000000-0000-0000-0000-000000000000
   ScriptTypes:
     -
       {}
   InputLines:
-    []
+    - // @input Component.Camera camera
+    - // @input Component.ObjectTracking3D handTracker
+    - // @input Component.ObjectTracking3D handTrackerLeft
+    - // @input float hudDistance = 45
+    - // @input Asset.AudioTrackAsset matchSound
+    - // @input Asset.AudioTrackAsset doneSound

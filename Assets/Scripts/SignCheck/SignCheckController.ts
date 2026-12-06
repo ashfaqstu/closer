@@ -57,8 +57,14 @@ export class SignCheckController extends BaseScriptComponent {
   @input
   camera: Camera;
 
+  /** Right-hand 3D tracker. */
   @input
   handTracker: ObjectTracking3D;
+
+  /** Left-hand 3D tracker (optional). Whichever hand is tracked is used, right first. */
+  @input
+  @allowUndefined
+  handTrackerLeft: ObjectTracking3D;
 
   @input
   hudDistance: number = 45;
@@ -77,7 +83,9 @@ export class SignCheckController extends BaseScriptComponent {
   features: HandFeatures | null = null;
   seen: string | null = null;
 
-  private joints: Record<string, SceneObject> = {};
+  private trackers: { t: ObjectTracking3D; joints: Record<string, SceneObject>; side: string }[] = [];
+  /** Which hand is being read: "right", "left" or "". */
+  hand = "";
   private coach = new SignCoach(600, 200);
   private pinch = new PinchDetector();
   private wordIndex = 0;
@@ -105,9 +113,16 @@ export class SignCheckController extends BaseScriptComponent {
 
   onAwake(): void {
     SignCheckController.instance = this;
-    for (const k of Object.keys(JOINT_NAMES) as (keyof HandJoints)[]) {
-      for (const n of JOINT_NAMES[k]) this.joints[n] = this.handTracker.createAttachmentPoint(n);
-    }
+    const add = (t: ObjectTracking3D, side: string) => {
+      if (!t) return;
+      const joints: Record<string, SceneObject> = {};
+      for (const k of Object.keys(JOINT_NAMES) as (keyof HandJoints)[]) {
+        for (const n of JOINT_NAMES[k]) joints[n] = t.createAttachmentPoint(n);
+      }
+      this.trackers.push({ t, joints, side });
+    };
+    add(this.handTracker, "right");
+    add(this.handTrackerLeft, "left");
     this.buildHud();
     if (this.matchSound || this.doneSound) {
       this.audio = this.getSceneObject().createComponent("Component.AudioComponent") as AudioComponent;
@@ -125,6 +140,7 @@ export class SignCheckController extends BaseScriptComponent {
     const h = this.readHand();
     this.features = h ? handFeatures(h) : null;
     this.seen = this.features ? recognizeLetter(this.features) : null;
+    this.logShape();
 
     const prevIndex = this.state ? this.state.index : 0;
     this.state = this.coach.update(this.features, dtMs);
@@ -171,17 +187,46 @@ export class SignCheckController extends BaseScriptComponent {
   }
 
   private readHand(): HandJoints | null {
-    if (!this.handTracker.isTracking()) return null;
+    const tr = this.trackers.find((x) => x.t.isTracking());
+    const was = this.hand;
+    this.hand = tr ? tr.side : "";
+    if (this.hand !== was) print(`[SignCheck] hand: ${this.hand || "none"}`);
+    if (!tr) return null;
     const out: Partial<HandJoints> = {};
     for (const k of Object.keys(JOINT_NAMES) as (keyof HandJoints)[]) {
       const pts: P3[] = [];
       for (const n of JOINT_NAMES[k]) {
-        const w = this.joints[n].getTransform().getWorldPosition();
+        const w = tr.joints[n].getTransform().getWorldPosition();
         pts.push({ x: w.x, y: w.y, z: w.z });
       }
       (out as Record<string, unknown>)[k] = k === "wrist" ? pts[0] : pts;
     }
-    return out as HandJoints;
+    const h = out as HandJoints;
+    // Joints collapsed onto one point = no real pose this frame (would read as a fist).
+    const d = (p: P3, q: P3) => Math.sqrt((p.x - q.x) ** 2 + (p.y - q.y) ** 2 + (p.z - q.z) ** 2);
+    if (d(h.index[0], h.pinky[0]) < 0.3 || d(h.wrist, h.middle[3]) < 0.5) return null;
+    return h;
+  }
+
+  private lastShape = "";
+  /** Logs when the read shape changes (for tuning thresholds against real tracking). */
+  private logShape(): void {
+    const f = this.features;
+    if (!f) {
+      if (this.lastShape !== "none") print("[SignCheck] see: no hand");
+      this.lastShape = "none";
+      return;
+    }
+    const st = FINGER_NAMES.map((n) => (f.state[n] === "extended" ? "U" : f.state[n] === "curled" ? "d" : "~")).join("");
+    const th = f.thumb.out ? "out" : f.thumb.touchIndex ? "touch" : f.thumb.under ? "under" : f.thumb.side ? "side" : "across";
+    const key = `${this.seen || "?"}|${st}|${th}`;
+    if (key === this.lastShape) return;
+    this.lastShape = key;
+    const e = FINGER_NAMES.map((n) => f.ext[n].toFixed(2)).join(",");
+    print(
+      `[SignCheck] see: ${this.seen || "?"} · fingers ${st} (${e}) · thumb ${th} along ${f.thumb.along.toFixed(2)} reach ${f.thumb.reach.toFixed(2)} · ` +
+        `i-m ${f.indexMiddleDeg.toFixed(0)}° crossed ${f.crossed} · pinch ${f.pinchGap.toFixed(2)}`,
+    );
   }
 
   /** Pinch point (between thumb tip and index tip), projected onto the HUD plane, in HUD units. */

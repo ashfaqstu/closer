@@ -46,7 +46,7 @@ const SEGS: Record<'index' | 'middle' | 'ring' | 'pinky', number[]> = {
 };
 
 function finger(name: 'index' | 'middle' | 'ring' | 'pinky', state: F, leanDeg = 0): P3[] {
-  const bend = state === 'up' ? [4, 4, 3] : state === 'down' ? [80, 90, 80] : [35, 35, 25];
+  const bend = state === 'up' ? [4, 4, 3] : state === 'down' ? [80, 90, 80] : [40, 40, 30];
   const lean = (leanDeg * Math.PI) / 180; // toward the little finger = -X
   const pts = [KNUCKLE[name]];
   let a = 0;
@@ -205,6 +205,12 @@ describe('pinch', () => {
   it('ignores the F handshape (thumb on index, other fingers straight)', () => {
     const p = new PinchDetector();
     expect(p.update(handFeatures(hand(SHAPES.F))).down).toBe(false);
+  });
+
+  it('ignores a fist with the thumb resting on the folded index', () => {
+    const p = new PinchDetector();
+    const fist = hand({ index: 'down', middle: 'down', ring: 'down', pinky: 'down', thumb: 'touch' });
+    expect(p.update(handFeatures(fist)).down).toBe(false);
   });
 
   it('releases when the hand is lost', () => {
