@@ -1,0 +1,792 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Closer — clickable demo</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{--mint:#5EF2D6;--amber:#FFC46B;--text:#F5F7FA;--dim:#9aa7b4}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#070a0e;color:var(--text);font-family:"Segoe UI",system-ui,-apple-system,Roboto,sans-serif}
+.app{display:grid;grid-template-columns:minmax(0,1fr) 400px;height:100vh}
+#stage{position:relative;overflow:hidden;background:radial-gradient(ellipse at center,#121a23,#05070a)}
+#view{position:absolute;left:50%;top:50%;width:960px;height:600px;margin:-300px 0 0 -480px;border-radius:30px;overflow:hidden;box-shadow:0 0 0 2px #26313d,0 30px 90px #000}
+#scene{position:absolute;left:0;top:0}
+#hud{position:absolute;inset:0;pointer-events:none}
+.stageNote{position:absolute;left:0;right:0;bottom:10px;text-align:center;font-size:13px;color:#6b7785}
+.lensTag{position:absolute;left:22px;top:18px;font-size:11px;letter-spacing:.14em;color:rgba(245,247,250,.4)}
+.fade{transition:opacity .4s ease, transform .4s ease}
+.off{opacity:0!important;transform:scale(.94);pointer-events:none!important}
+.card{position:absolute;background:rgba(8,30,32,.66);border:1.5px solid rgba(94,242,214,.62);border-radius:18px;box-shadow:0 0 22px rgba(94,242,214,.22),inset 0 0 26px rgba(94,242,214,.07)}
+.card.amber{background:rgba(38,26,6,.62);border-color:rgba(255,196,107,.72);box-shadow:0 0 22px rgba(255,196,107,.22),inset 0 0 26px rgba(255,196,107,.06)}
+.row{position:absolute;left:0;right:0;display:flex;justify-content:center;gap:12px}
+/* status pill */
+#status{padding:8px 18px;border-radius:999px;font-size:16px;position:relative;white-space:nowrap}
+/* consent */
+#consent{left:255px;top:110px;width:450px;padding:24px 28px}
+#consent h1{margin:0 0 4px;font-size:30px;color:var(--mint);letter-spacing:.04em}
+#consent p{margin:8px 0;font-size:17px;line-height:1.4}
+#consent ul{margin:8px 0 6px;padding-left:22px;font-size:17px;line-height:1.55}
+#consent .muted{color:#b9c6cf;font-size:15px}
+/* transcript */
+#speech{padding:14px 22px;min-width:420px;position:relative;display:flex;align-items:center;gap:14px}
+#speech .mic{font-size:26px}
+#speech .txt{font-size:22px;min-height:30px}
+.wave{display:flex;gap:3px;align-items:center;height:30px}
+.wave i{display:block;width:4px;border-radius:2px;background:var(--mint);height:6px}
+.wave.on i{animation:wv .5s ease-in-out infinite alternate}
+@keyframes wv{from{height:4px}to{height:28px}}
+/* learn panel */
+#learn{left:22px;top:118px;width:350px;padding:14px 16px}
+#learn .cap{font-size:12px;letter-spacing:.12em;color:var(--mint)}
+#learn .sent{font-size:21px;margin:2px 0 8px}
+#chips{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:8px}
+#chips span{font-size:14px;padding:3px 8px;border-radius:8px;border:1px solid rgba(94,242,214,.35);color:#cfe;opacity:.6;transition:all .25s}
+#chips span.now{background:rgba(94,242,214,.25);border-color:var(--mint);opacity:1;color:#fff;transform:scale(1.08)}
+#chips span.done{opacity:.95}
+#learn .body{display:flex;gap:12px;align-items:center}
+#ghostSvg{width:130px;height:160px;flex:none}
+#learn .word{font-size:44px;font-weight:600;color:#fff;line-height:1}
+#learn .note{font-size:15px;line-height:1.35;margin-top:6px;color:#dfe9ee}
+#learn .badge{display:inline-block;margin-top:10px;font-size:11px;letter-spacing:.08em;color:var(--amber);border:1px solid rgba(255,196,107,.6);border-radius:6px;padding:2px 6px}
+/* thread */
+#thread{left:712px;top:70px;width:222px;padding:12px 14px}
+#thread .cap{font-size:12px;letter-spacing:.12em;color:#cfe;margin-bottom:6px}
+#thread .item{font-size:15px;padding:6px 9px;margin-top:6px;border-radius:9px;background:rgba(94,242,214,.12);border:1px solid rgba(94,242,214,.35);animation:pop .35s ease}
+#thread .item.her{background:rgba(255,196,107,.12);border-color:rgba(255,196,107,.5)}
+#thread .empty{font-size:13px;color:#8fa0ab}
+@keyframes pop{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+/* letter tiles */
+.tile{position:absolute;width:56px;height:72px;border-radius:12px;background:rgba(38,26,6,.66);border:1.5px solid rgba(255,196,107,.8);box-shadow:0 0 16px rgba(255,196,107,.3);display:flex;flex-direction:column;align-items:center;justify-content:center;transition:left .45s cubic-bezier(.2,.8,.2,1),top .45s cubic-bezier(.2,.8,.2,1),opacity .3s,transform .3s}
+.tile b{position:absolute;left:0;right:0;top:9px;text-align:center;font-size:28px;line-height:38px;color:#fff;z-index:1}
+.tile small{position:absolute;left:0;right:0;bottom:3px;text-align:center;font-size:11px;color:#ffe2b0;z-index:1}
+.tile svg{position:absolute;left:5px;top:5px}
+.tile.unclear{border-style:dashed;background:rgba(30,20,4,.4)}
+.tile.unclear b{color:var(--amber)}
+#unclearNote{left:380px;top:384px;font-size:16px;color:var(--amber);padding:6px 12px}
+/* bracket */
+#bracket{position:absolute;border:0;transition:all .25s}
+#bracket i{position:absolute;width:18px;height:18px;border-color:var(--amber);border-style:solid;border-width:0}
+#bracket i:nth-child(1){left:0;top:0;border-left-width:3px;border-top-width:3px;border-top-left-radius:6px}
+#bracket i:nth-child(2){right:0;top:0;border-right-width:3px;border-top-width:3px;border-top-right-radius:6px}
+#bracket i:nth-child(3){left:0;bottom:0;border-left-width:3px;border-bottom-width:3px;border-bottom-left-radius:6px}
+#bracket i:nth-child(4){right:0;bottom:0;border-right-width:3px;border-bottom-width:3px;border-bottom-right-radius:6px}
+#bracket span{position:absolute;left:0;top:-22px;font-size:12px;color:var(--amber);white-space:nowrap;letter-spacing:.05em}
+#bracket .scan{position:absolute;left:4px;right:4px;height:2px;background:linear-gradient(90deg,transparent,var(--amber),transparent);animation:scan 1.1s linear infinite}
+@keyframes scan{from{top:4px}to{top:calc(100% - 6px)}}
+/* chip fuse */
+#nameChip{position:absolute;padding:8px 16px;font-size:26px;font-weight:600;border-radius:14px;background:rgba(38,26,6,.75);border:1.5px solid var(--amber);box-shadow:0 0 26px rgba(255,196,107,.5);transition:left .6s cubic-bezier(.2,.8,.2,1),top .6s cubic-bezier(.2,.8,.2,1),opacity .4s,transform .6s}
+/* actions */
+.act{pointer-events:auto;cursor:pointer;font:inherit;font-size:20px;font-weight:600;color:#062a25;background:var(--mint);border:0;border-radius:999px;padding:14px 30px;box-shadow:0 0 0 0 rgba(94,242,214,.6),0 0 26px rgba(94,242,214,.55);animation:pulse 1.6s ease-in-out infinite;transition:transform .12s}
+.act:hover{transform:scale(1.04)}
+.act:active{transform:scale(.96)}
+.act .hint{font-size:12px;font-weight:500;opacity:.7;margin-left:10px}
+.act.amberBtn{background:var(--amber);color:#3a2604;box-shadow:0 0 26px rgba(255,196,107,.55);animation:pulseA 1.6s ease-in-out infinite}
+.act2{pointer-events:auto;cursor:pointer;font:inherit;font-size:16px;color:var(--text);background:rgba(8,30,32,.66);border:1.5px solid rgba(94,242,214,.6);border-radius:999px;padding:12px 20px}
+.act2:hover{background:rgba(94,242,214,.18)}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(94,242,214,.55),0 0 22px rgba(94,242,214,.45)}50%{box-shadow:0 0 0 10px rgba(94,242,214,0),0 0 34px rgba(94,242,214,.7)}}
+@keyframes pulseA{0%,100%{box-shadow:0 0 0 0 rgba(255,196,107,.55),0 0 22px rgba(255,196,107,.45)}50%{box-shadow:0 0 0 10px rgba(255,196,107,0),0 0 34px rgba(255,196,107,.7)}}
+#pressed{font-size:14px;color:var(--mint);padding:4px 12px;border-radius:999px;background:rgba(8,30,32,.7)}
+/* finale */
+#finale{left:280px;top:120px;width:400px;padding:22px;text-align:center}
+#finale h2{margin:0 0 8px;color:var(--mint);font-size:26px}
+#finale p{margin:6px 0;font-size:18px}
+/* sidebar */
+aside{background:#0e141b;border-left:1px solid #1d2731;padding:18px 20px;overflow:auto;display:flex;flex-direction:column;gap:12px}
+.brand{font-size:22px;font-weight:700;letter-spacing:.12em;color:var(--mint)}
+.brand span{font-size:13px;font-weight:400;letter-spacing:.02em;color:var(--dim);margin-left:6px}
+.lead{margin:0;font-size:14px;line-height:1.45;color:#c4cfd8}
+#steps{margin:0;padding:0;list-style:none;display:grid;grid-template-columns:1fr 1fr;gap:4px 10px;font-size:13px}
+#steps li{color:#62707d;display:flex;gap:6px;align-items:center}
+#steps li::before{content:"○";font-size:12px}
+#steps li.done{color:#9fb3bf}
+#steps li.done::before{content:"✓";color:var(--mint)}
+#steps li.now{color:#fff;font-weight:600}
+#steps li.now::before{content:"●";color:var(--mint)}
+#now{background:#131c25;border:1px solid #213040;border-radius:12px;padding:12px 14px}
+#now h2{margin:0 0 8px;font-size:18px}
+#now .r{display:grid;grid-template-columns:62px 1fr;gap:8px;margin-top:6px;font-size:14px;line-height:1.45}
+#now .r b{font-size:11px;letter-spacing:.1em;text-transform:uppercase;padding-top:3px}
+#now .r.you b{color:var(--mint)}
+#now .r.gl b{color:#9fd0ff}
+#now .r.sim b{color:var(--amber)}
+#now .r p{margin:0;color:#dbe3ea}
+#now .r.sim p{color:#c9b48e}
+#logBox h3{margin:0 0 6px;font-size:12px;letter-spacing:.12em;color:var(--dim);text-transform:uppercase}
+#log{font-family:Consolas,Menlo,monospace;font-size:12px;line-height:1.5;background:#0a0f14;border:1px solid #1b252f;border-radius:10px;padding:8px 10px;min-height:110px;max-height:170px;overflow:auto;color:#9fb3bf}
+#log div{animation:pop .3s ease}
+#log .k{color:var(--mint)}
+#log .a{color:var(--amber)}
+.controls{display:flex;gap:14px;align-items:center;font-size:14px;color:#c4cfd8;flex-wrap:wrap}
+.controls button{font:inherit;color:var(--text);background:#1a2530;border:1px solid #2b3a48;border-radius:8px;padding:6px 12px;cursor:pointer}
+.foot{font-size:12px;line-height:1.45;color:#76838f;margin-top:auto}
+</style>
+</head>
+<body>
+<div class="app">
+  <div id="stage">
+    <div id="view">
+      <svg id="scene" width="960" height="600" viewBox="0 0 960 600"></svg>
+      <div id="hud">
+        <div class="lensTag">WHAT YOUR SPECS GLASSES SHOW</div>
+
+        <div class="row" style="top:16px"><div id="status" class="card fade off"></div></div>
+        <div class="row" style="top:62px"><div id="pressed" class="fade off"></div></div>
+
+        <div id="consent" class="card fade off">
+          <h1>Closer</h1>
+          <p>Helps you talk with someone who signs.</p>
+          <ul>
+            <li>Listens to <b>your</b> voice</li>
+            <li>Reads the hands of the person <b>in front of you</b></li>
+            <li>Nothing is recorded or saved</li>
+          </ul>
+          <p class="muted">Nothing is on until you agree.</p>
+        </div>
+
+        <div class="row" style="top:440px"><div id="speech" class="card fade off"><span class="mic">🎙</span><div class="wave" id="wave"></div><span class="txt" id="speechTxt"></span></div></div>
+
+        <div id="learn" class="card fade off">
+          <div class="cap" id="learnCap">SIGN IT</div>
+          <div class="sent" id="learnSent"></div>
+          <div id="chips"></div>
+          <div class="body">
+            <svg id="ghostSvg" viewBox="-10 -10 240 300"></svg>
+            <div><div class="word" id="learnWord"></div><div class="note" id="learnNote"></div></div>
+          </div>
+          <span class="badge">DEMO · SIGNS NOT YET REVIEWED</span>
+        </div>
+
+        <div id="thread" class="card fade off"><div class="cap">CONVERSATION</div><div id="threadList"><div class="empty">Nothing yet</div></div></div>
+
+        <div id="tiles"></div>
+        <div id="unclearNote" class="card amber fade off" style="position:absolute">? Unclear — ask her to repeat</div>
+        <div id="bracket" class="fade off"><i></i><i></i><i></i><i></i><div class="scan"></div><span>reading hand…</span></div>
+        <div id="nameChip" class="off">MAYA ✓</div>
+
+        <div id="finale" class="card fade off">
+          <h2>✓ You've met</h2>
+          <p>You know her name: <b>Maya</b></p>
+          <p>She knows yours: <b>Rafi</b></p>
+          <p style="font-size:15px;color:#b9c6cf;margin-top:12px">No interpreter, no phone between you.</p>
+        </div>
+
+        <div class="row" style="top:522px" id="actions"></div>
+      </div>
+    </div>
+    <div class="stageNote">Click the glowing button = pinch with your fingers on Specs · Enter/Space also works</div>
+  </div>
+
+  <aside>
+    <div class="brand">CLOSER <span>clickable demo</span></div>
+    <p class="lead">A hearing person (<b>you, Rafi</b>) meets a Deaf person who signs (<b>Maya</b>). Only you wear Specs glasses. Everything you click is scripted, so you can see exactly what the glasses do at each moment.</p>
+    <ol id="steps"></ol>
+    <section id="now">
+      <h2 id="nTitle"></h2>
+      <div class="r you"><b>You</b><p id="nYou"></p></div>
+      <div class="r gl"><b>Glasses</b><p id="nGl"></p></div>
+      <div class="r sim"><b>Demo</b><p id="nSim"></p></div>
+    </section>
+    <section id="logBox"><h3>Behind the scenes</h3><div id="log"></div></section>
+    <div class="controls">
+      <button id="restart">↻ Restart</button>
+      <label><input type="checkbox" id="auto"> Auto-play</label>
+      <label><input type="checkbox" id="snd" checked> Sound</label>
+    </div>
+    <p class="foot">Simulated here: Maya is an animation and her letters and confidence numbers are predetermined. On real Specs, the camera and a hand-reading model would produce them, and the microphone would hear you.</p>
+  </aside>
+</div>
+
+<script>
+"use strict";
+const $ = (s) => document.querySelector(s);
+const NS = "http://www.w3.org/2000/svg";
+function el(tag, attrs, parent) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (parent) parent.appendChild(e);
+  return e;
+}
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const lerp = (a, b, t) => a + (b - a) * t;
+const ease = (t) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
+function tween(ms, fn) {
+  return new Promise((res) => {
+    const t0 = performance.now();
+    function f(now) {
+      const t = Math.min(1, (now - t0) / ms);
+      fn(ease(t), t);
+      if (t < 1) requestAnimationFrame(f); else res();
+    }
+    requestAnimationFrame(f);
+  });
+}
+
+/* ---------------- scale the glasses view to the window ---------------- */
+function fit() {
+  const st = $("#stage");
+  const s = Math.min((st.clientWidth - 40) / 960, (st.clientHeight - 60) / 600);
+  $("#view").style.transform = `scale(${s})`;
+}
+window.addEventListener("resize", fit);
+fit();
+
+/* ---------------- sound ---------------- */
+let actx = null;
+function beep(freqs, dur = 0.12, type = "sine", gain = 0.07) {
+  if (!$("#snd").checked) return;
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    const t = actx.currentTime;
+    freqs.forEach((f, i) => {
+      const o = actx.createOscillator(), g = actx.createGain();
+      const st = t + i * dur * 0.8;
+      o.type = type; o.frequency.value = f;
+      g.gain.setValueAtTime(0, st);
+      g.gain.linearRampToValueAtTime(gain, st + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.0001, st + dur);
+      o.connect(g).connect(actx.destination);
+      o.start(st); o.stop(st + dur + 0.05);
+    });
+  } catch (e) {}
+}
+const SFX = {
+  press: () => beep([900], 0.06, "triangle", 0.05),
+  tick: () => beep([1250], 0.08, "sine", 0.06),
+  unclear: () => beep([520, 390], 0.16, "triangle", 0.06),
+  chime: () => beep([660, 880, 1320], 0.18, "sine", 0.06),
+};
+
+/* ---------------- hand model (front view of a right hand, palm facing the viewer) ----------------
+   Local coordinates: palm 38..162 x 120..236, wrist at (100, 262). Fingers: pinky, ring, middle, index. */
+const FINGERS = [{ x: 56, len: 64 }, { x: 86, len: 84 }, { x: 116, len: 92 }, { x: 146, len: 84 }];
+const THUMB_PIVOT = [160, 214];
+const POSES = {
+  REST:  { ext: [0.75, 0.8, 0.8, 0.8], rot: [-6, -2, 0, 3], th: [40, 60], fold: [1, 1, 1, 1], ring: 0, wrist: 0 },
+  OPEN:  { ext: [1, 1, 1, 1], rot: [-16, -6, 1, 9], th: [58, 68], fold: [1, 1, 1, 1], ring: 0, wrist: 0 },
+  B:     { ext: [1, 1, 1, 1], rot: [-2, -1, 0, 1], th: [-78, 62], fold: [1, 1, 1, 1], ring: 0, wrist: 0 },
+  H:     { ext: [0, 0, 1, 1], rot: [0, 0, -2, 3], th: [-78, 62], fold: [1, 1, 1, 1], ring: 0, wrist: -72 },
+  A:     { ext: [0, 0, 0, 0], rot: [0, 0, 0, 0], th: [6, 58], fold: [1, 1, 1, 1], ring: 0, wrist: 0 },
+  M:     { ext: [0, 0, 0, 0], rot: [0, 0, 0, 0], th: [-62, 74], fold: [1, 1.35, 1.35, 1.35], ring: 0, wrist: 0, back: true },
+  Y:     { ext: [1, 0, 0, 0], rot: [-22, 0, 0, 0], th: [72, 70], fold: [1, 1, 1, 1], ring: 0, wrist: 0 },
+  R:     { ext: [0, 0, 1, 1], rot: [0, 0, 8, -11], th: [-78, 60], fold: [1, 1, 1, 1], ring: 0, wrist: 0 },
+  F:     { ext: [1, 1, 1, 0.12], rot: [-12, -5, 2, -12], th: [-24, 66], fold: [1, 1, 1, 1], ring: 1, wrist: 0 },
+  I:     { ext: [1, 0, 0, 0], rot: [-3, 0, 0, 0], th: [-78, 60], fold: [1, 1, 1, 1], ring: 0, wrist: 0 },
+};
+function clonePose(p) { return JSON.parse(JSON.stringify(p)); }
+
+function createHand(parent, style) {
+  const ghost = style === "ghost";
+  const fill = ghost ? "rgba(94,242,214,0.10)" : "#d9a07c";
+  const fold = ghost ? "rgba(94,242,214,0.0)" : "#c4865f";
+  const stroke = ghost ? "#5EF2D6" : "#9c6544";
+  const sw = ghost ? 4 : 2.5;
+  const root = el("g", {}, parent);
+  const inner = el("g", {}, root);
+  el("rect", { x: 66, y: 216, width: 68, height: 70, rx: 22, fill, stroke, "stroke-width": sw }, inner); // wrist
+  el("rect", { x: 38, y: 118, width: 124, height: 120, rx: 32, fill, stroke, "stroke-width": sw }, inner); // palm
+  if (!ghost) el("path", { d: "M70 200 Q100 186 136 196", fill: "none", stroke: "#b67b58", "stroke-width": 2, opacity: 0.6 }, inner);
+  const thumb = el("g", {}, inner);
+  const thumbRect = el("rect", { x: -15, y: -60, width: 30, height: 64, rx: 15, fill, stroke, "stroke-width": sw }, thumb);
+  const folds = el("g", {}, inner);
+  const foldRects = FINGERS.map((f) => {
+    const g = el("g", { transform: `translate(${f.x},128)` }, folds);
+    return el("rect", { x: -12, y: 2, width: 24, height: 38, rx: 11, fill: fold, stroke: ghost ? "none" : "#8a5638", "stroke-width": 2.5 }, g);
+  });
+  const fingers = el("g", {}, inner);
+  const fingerEls = FINGERS.map((f) => {
+    const g = el("g", {}, fingers);
+    const r = el("rect", { x: -13, y: -f.len, width: 26, height: f.len + 16, rx: 13, fill, stroke, "stroke-width": sw }, g);
+    const crease = el("line", { x1: -7, x2: 7, y1: 0, y2: 0, stroke: ghost ? "rgba(94,242,214,.5)" : "#b67b58", "stroke-width": 1.6 }, g);
+    return { g, r, crease, f };
+  });
+  const ringO = el("circle", { cx: 142, cy: 150, r: 13, fill: "none", stroke: ghost ? "#5EF2D6" : "#9c6544", "stroke-width": 3, opacity: 0 }, inner);
+  // thumb drawn in front by default
+  inner.appendChild(thumb);
+  inner.appendChild(ringO);
+
+  let cur = clonePose(POSES.REST);
+  let bounce = 0, shiftX = 0;
+  function render(p) {
+    FINGERS.forEach((f, i) => {
+      const L = f.len * (0.12 + 0.88 * p.ext[i]);
+      const fe = fingerEls[i];
+      fe.g.setAttribute("transform", `translate(${f.x},128) rotate(${p.rot[i]})`);
+      fe.r.setAttribute("y", -L);
+      fe.r.setAttribute("height", L + 16);
+      fe.crease.setAttribute("y1", -L * 0.45); fe.crease.setAttribute("y2", -L * 0.45);
+      fe.crease.setAttribute("opacity", p.ext[i] > 0.5 ? 1 : 0);
+      foldRects[i].setAttribute("height", 40 * p.fold[i]);
+      foldRects[i].setAttribute("opacity", ghost ? 0 : Math.max(0, 1 - p.ext[i]) * 0.95);
+    });
+    thumb.setAttribute("transform", `translate(${THUMB_PIVOT[0]},${THUMB_PIVOT[1]}) rotate(${p.th[0]})`);
+    thumbRect.setAttribute("y", -p.th[1]);
+    thumbRect.setAttribute("height", p.th[1] + 4);
+    ringO.setAttribute("opacity", p.ring);
+    if (p.back) inner.insertBefore(thumb, folds); else inner.insertBefore(thumb, ringO);
+    inner.setAttribute("transform", `translate(${shiftX},${bounce}) translate(100,262) rotate(${p.wrist}) translate(-100,-262)`);
+  }
+  render(cur);
+  return {
+    root,
+    async set(name, ms = 320) {
+      const from = clonePose(cur), to = POSES[name];
+      await tween(ms, (t) => {
+        const p = {
+          ext: from.ext.map((v, i) => lerp(v, to.ext[i], t)),
+          rot: from.rot.map((v, i) => lerp(v, to.rot[i], t)),
+          th: [lerp(from.th[0], to.th[0], t), lerp(from.th[1], to.th[1], t)],
+          fold: from.fold.map((v, i) => lerp(v, to.fold[i], t)),
+          ring: lerp(from.ring, to.ring, t),
+          wrist: lerp(from.wrist, to.wrist, t),
+          back: t > 0.5 ? !!to.back : !!from.back,
+        };
+        cur = p; render(p);
+      });
+      cur = clonePose(to); cur.back = !!to.back; render(cur);
+    },
+    async bounce(px = 7, ms = 260) {
+      await tween(ms, (t) => { bounce = -Math.sin(t * Math.PI) * px; render(cur); });
+      bounce = 0; render(cur);
+    },
+    async sway(px, ms) {
+      await tween(ms, (t) => { shiftX = Math.sin(t * Math.PI * 2) * px; render(cur); });
+      shiftX = 0; render(cur);
+    },
+    async moveOut(px, ms) {
+      await tween(ms, (t) => { shiftX = Math.sin(t * Math.PI) * px; bounce = -Math.sin(t * Math.PI) * px * 0.3; render(cur); });
+      shiftX = 0; bounce = 0; render(cur);
+    },
+  };
+}
+
+/* ---------------- the world: a café, and Maya ---------------- */
+const scene = $("#scene");
+const defs = el("defs", {}, scene);
+defs.innerHTML = `
+  <linearGradient id="wall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4a4038"/><stop offset="1" stop-color="#241e1a"/></linearGradient>
+  <linearGradient id="win" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a9c4d8"/><stop offset="1" stop-color="#6f8aa0"/></linearGradient>
+  <radialGradient id="lamp"><stop offset="0" stop-color="#ffd9a0" stop-opacity=".9"/><stop offset="1" stop-color="#ffd9a0" stop-opacity="0"/></radialGradient>
+  <linearGradient id="table" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5a3f2b"/><stop offset="1" stop-color="#2a1c12"/></linearGradient>
+  <linearGradient id="sweater" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4b7593"/><stop offset="1" stop-color="#2f4d63"/></linearGradient>
+  <filter id="bg" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="5"/></filter>
+  <filter id="mblur" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="7 3"/></filter>
+  <filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>`;
+el("rect", { width: 960, height: 600, fill: "url(#wall)" }, scene);
+const bg = el("g", { filter: "url(#bg)" }, scene);
+el("rect", { x: 640, y: 60, width: 250, height: 330, rx: 6, fill: "url(#win)" }, bg);
+el("rect", { x: 760, y: 60, width: 8, height: 330, fill: "#3b322b" }, bg);
+el("rect", { x: 640, y: 220, width: 250, height: 8, fill: "#3b322b" }, bg);
+el("ellipse", { cx: 720, cy: 330, rx: 60, ry: 40, fill: "#4f6a4a", opacity: 0.8 }, bg);
+el("circle", { cx: 170, cy: 90, r: 120, fill: "url(#lamp)" }, bg);
+el("circle", { cx: 170, cy: 70, r: 20, fill: "#ffe7bf" }, bg);
+el("ellipse", { cx: 90, cy: 400, rx: 70, ry: 110, fill: "#3e5a35" }, bg);
+el("ellipse", { cx: 130, cy: 360, rx: 50, ry: 80, fill: "#4c6c3f" }, bg);
+el("rect", { x: 60, y: 440, width: 90, height: 70, rx: 10, fill: "#6b4a34" }, bg);
+el("rect", { x: 250, y: 300, width: 70, height: 200, rx: 10, fill: "#3a2f28" }, bg); // chair back behind Maya
+el("rect", { x: 620, y: 300, width: 70, height: 200, rx: 10, fill: "#3a2f28" }, bg);
+
+const maya = el("g", { id: "maya" }, scene);
+const headBack = el("g", {}, maya);
+el("path", { d: "M398 190 C392 96 548 96 542 190 C552 250 556 306 534 330 L406 330 C384 306 388 250 398 190 Z", fill: "#2a1a12" }, headBack);
+el("rect", { x: 451, y: 236, width: 38, height: 70, fill: "#c58b68" }, maya); // neck
+el("path", { d: "M332 600 C336 400 372 314 470 302 C568 314 604 400 608 600 Z", fill: "url(#sweater)" }, maya);
+el("path", { d: "M438 304 Q470 334 502 304", fill: "none", stroke: "#6d97b4", "stroke-width": 6, "stroke-linecap": "round" }, maya);
+el("path", { d: "M560 336 C600 386 612 460 592 530", fill: "none", stroke: "#3f6582", "stroke-width": 46, "stroke-linecap": "round" }, maya); // her left arm, resting
+el("path", { d: "M382 336 C366 392 360 440 366 476", fill: "none", stroke: "#45708e", "stroke-width": 46, "stroke-linecap": "round" }, maya); // her right upper arm
+const forearmPivot = el("g", { transform: "translate(366,476)" }, maya);
+const forearm = el("g", {}, forearmPivot);
+el("line", { x1: 0, y1: 0, x2: 0, y2: -108, stroke: "#45708e", "stroke-width": 42, "stroke-linecap": "round" }, forearm);
+el("line", { x1: 0, y1: -110, x2: 0, y2: -126, stroke: "#d9a07c", "stroke-width": 26, "stroke-linecap": "round" }, forearm);
+const handMount = el("g", { transform: "translate(0,-122) scale(0.62) translate(-100,-262)" }, forearm);
+const mayaHand = createHand(handMount, "skin");
+const headFront = el("g", {}, maya);
+el("ellipse", { cx: 470, cy: 190, rx: 58, ry: 70, fill: "#d9a07c" }, headFront);
+el("ellipse", { cx: 413, cy: 196, rx: 9, ry: 15, fill: "#c98f6b" }, headFront);
+el("ellipse", { cx: 527, cy: 196, rx: 9, ry: 15, fill: "#c98f6b" }, headFront);
+el("path", { d: "M410 178 C404 110 536 102 532 176 C520 140 486 126 452 138 C436 146 422 160 410 178 Z", fill: "#2a1a12" }, headFront);
+const brows = el("g", {}, headFront);
+el("path", { d: "M434 170 Q447 163 459 169", fill: "none", stroke: "#3a2418", "stroke-width": 4, "stroke-linecap": "round" }, brows);
+el("path", { d: "M481 169 Q493 163 506 170", fill: "none", stroke: "#3a2418", "stroke-width": 4, "stroke-linecap": "round" }, brows);
+const eyes = el("g", {}, headFront);
+el("ellipse", { cx: 447, cy: 190, rx: 6, ry: 7, fill: "#2b1c15" }, eyes);
+el("ellipse", { cx: 493, cy: 190, rx: 6, ry: 7, fill: "#2b1c15" }, eyes);
+el("circle", { cx: 449, cy: 188, r: 1.8, fill: "#fff" }, eyes);
+el("circle", { cx: 495, cy: 188, r: 1.8, fill: "#fff" }, eyes);
+el("path", { d: "M470 198 Q465 214 472 216", fill: "none", stroke: "#b57a57", "stroke-width": 2.5, "stroke-linecap": "round" }, headFront);
+el("ellipse", { cx: 440, cy: 214, rx: 10, ry: 6, fill: "#e58f7c", opacity: 0.35 }, headFront);
+el("ellipse", { cx: 500, cy: 214, rx: 10, ry: 6, fill: "#e58f7c", opacity: 0.35 }, headFront);
+const mouth = el("path", { d: "M456 236 Q470 243 484 236", fill: "none", stroke: "#8a3f35", "stroke-width": 3.5, "stroke-linecap": "round" }, headFront);
+const MOUTH = {
+  neutral: { d: "M456 236 Q470 243 484 236", fill: "none" },
+  smile: { d: "M452 233 Q470 252 488 233", fill: "none" },
+  big: { d: "M450 231 Q470 260 490 231 Z", fill: "#fff" },
+};
+function setMouth(k) { mouth.setAttribute("d", MOUTH[k].d); mouth.setAttribute("fill", MOUTH[k].fill); }
+
+// table in front of Maya (and covering her lowered hand)
+el("path", { d: "M0 508 Q480 490 960 508 L960 600 L0 600 Z", fill: "url(#table)" }, scene);
+el("path", { d: "M0 508 Q480 490 960 508", fill: "none", stroke: "#7a573b", "stroke-width": 3 }, scene);
+el("ellipse", { cx: 760, cy: 520, rx: 34, ry: 9, fill: "#e8e0d4" }, scene);
+el("path", { d: "M736 470 L784 470 L780 518 L740 518 Z", fill: "#f1ebe2" }, scene);
+el("path", { d: "M784 482 Q800 486 796 500 Q792 510 781 506", fill: "none", stroke: "#f1ebe2", "stroke-width": 5 }, scene);
+el("rect", { width: 960, height: 600, fill: "#000", opacity: 0.16 }, scene); // see-through display dims nothing; slight vignette for readability
+
+// Maya idle life: breathing, blinking, arm angle
+let armAngle = 172, headDy = 0, breath = 0, browDy = 0;
+function applyMaya() {
+  maya.setAttribute("transform", `translate(0,${breath})`);
+  forearm.setAttribute("transform", `rotate(${armAngle})`);
+  headFront.setAttribute("transform", `translate(0,${headDy})`);
+  headBack.setAttribute("transform", `translate(0,${headDy})`);
+  brows.setAttribute("transform", `translate(0,${browDy})`);
+}
+(function life(now) {
+  breath = Math.sin(now / 900) * 1.4;
+  applyMaya();
+  requestAnimationFrame(life);
+})(0);
+(async function blink() {
+  for (;;) {
+    await sleep(2600 + Math.random() * 2200);
+    eyes.setAttribute("transform", "translate(0,190) scale(1,0.12) translate(0,-190)");
+    await sleep(120);
+    eyes.removeAttribute("transform");
+  }
+})();
+async function raiseArm() { const a = armAngle; await tween(650, (t) => { armAngle = lerp(a, -12, t); }); }
+async function lowerArm() { const a = armAngle; await tween(600, (t) => { armAngle = lerp(a, 172, t); }); }
+async function nod(times = 2) {
+  for (let i = 0; i < times; i++) await tween(380, (t) => { headDy = Math.sin(t * Math.PI) * 9; });
+}
+async function raiseBrows(on) { const a = browDy; await tween(250, (t) => { browDy = lerp(a, on ? -6 : 0, t); }); }
+
+/* ---------------- ghost hand (your hands, first person: back of the hand, so mirrored) ---------------- */
+const ghostSvg = $("#ghostSvg");
+const ghostMount = el("g", { transform: "translate(220,0) scale(-1,1)", filter: "url(#glow)" }, ghostSvg);
+el("defs", {}, ghostSvg).innerHTML = `<filter id="glow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>`;
+const ghost = createHand(ghostMount, "ghost");
+
+/* ---------------- HUD helpers ---------------- */
+function show(id, on = true) { $(id).classList.toggle("off", !on); }
+function status(text, amber = false) {
+  const s = $("#status");
+  s.textContent = text;
+  s.classList.toggle("amber", amber);
+  show("#status", true);
+}
+const t0 = performance.now();
+function log(msg, cls = "") {
+  const d = document.createElement("div");
+  const s = ((performance.now() - t0) / 1000).toFixed(1).padStart(5, " ");
+  d.innerHTML = `<span style="color:#4e5d69">${s}s</span> <span class="${cls}">${msg}</span>`;
+  $("#log").appendChild(d);
+  $("#log").scrollTop = 1e6;
+}
+function threadAdd(text, her = false) {
+  const list = $("#threadList");
+  const e = list.querySelector(".empty"); if (e) e.remove();
+  const d = document.createElement("div");
+  d.className = "item" + (her ? " her" : "");
+  d.textContent = text;
+  list.appendChild(d);
+  return d;
+}
+let pressedTimer = 0;
+function pressed(label) {
+  const p = $("#pressed");
+  p.textContent = `✓ You pinched “${label.replace(/<[^>]+>/g, "")}”`;
+  show("#pressed", true);
+  clearTimeout(pressedTimer);
+  pressedTimer = setTimeout(() => show("#pressed", false), 1400);
+}
+
+/* One big pinch target at a time. Resolves "primary" or "secondary". */
+let autoTimer = 0, primaryHandler = null;
+function pinch(label, opts = {}) {
+  return new Promise((res) => {
+    const bar = $("#actions");
+    bar.innerHTML = "";
+    const b = document.createElement("button");
+    b.className = "act" + (opts.amber ? " amberBtn" : "");
+    b.innerHTML = `${label}<span class="hint">pinch</span>`;
+    const done = (which, lbl) => {
+      clearTimeout(autoTimer); primaryHandler = null;
+      SFX.press(); pressed(lbl); bar.innerHTML = "";
+      log(`you pinched: ${lbl.replace(/<[^>]+>/g, "")}`, "k");
+      res(which);
+    };
+    b.onclick = () => done("primary", label);
+    if (opts.secondary) {
+      const b2 = document.createElement("button");
+      b2.className = "act2";
+      b2.textContent = opts.secondary;
+      b2.onclick = () => done("secondary", opts.secondary);
+      bar.appendChild(b2);
+    }
+    bar.appendChild(b);
+    primaryHandler = () => b.click();
+    if ($("#auto").checked) autoTimer = setTimeout(() => b.click(), opts.autoMs || 2600);
+  });
+}
+document.addEventListener("keydown", (e) => {
+  if ((e.key === "Enter" || e.key === " ") && primaryHandler) { e.preventDefault(); primaryHandler(); }
+});
+$("#auto").addEventListener("change", () => { if ($("#auto").checked && primaryHandler) autoTimer = setTimeout(() => primaryHandler && primaryHandler(), 1200); });
+$("#restart").onclick = () => location.reload();
+
+/* ---------------- narration (sidebar) ---------------- */
+const STEP_NAMES = ["Start", "Consent", "You speak", "Learn the signs", "Maya signs", "Unclear letter", "Confirm her name", "Sign it back", "Done"];
+const NARR = [
+  { t: "You meet Maya", you: "You are Rafi. You can hear and you don't know sign language. Pinch <b>Start Closer</b>.", gl: "Off. Maya is Deaf and talks in ASL (American Sign Language). She's across the table and wears nothing.", sim: "Maya is an animation standing in for a real person." },
+  { t: "Consent first", you: "Read what Closer will do, then pinch <b>I agree</b>.", gl: "Nothing listens or watches until you agree.", sim: "—" },
+  { t: "You introduce yourself", you: "Say out loud: <b>“Hi, my name is Rafi.”</b>", gl: "Turn your speech into text (speech recognition).", sim: "The button plays your line instead of using the microphone." },
+  { t: "The glasses show you how to sign it", you: "Copy the glowing hand on the left: HI · MY · NAME, then your name letter by letter, R-A-F-I. Pinch <b>I signed it</b> when you're done.", gl: "Turn your sentence into ASL and show each handshape at your own hands, from your point of view (back of your hand).", sim: "The sign steps are drafts until a fluent Deaf signer reviews them." },
+  { t: "Maya answers in sign", you: "Watch Maya. Pinch <b>▶ Maya signs</b> to let her answer.", gl: "Watch her hand and read each fingerspelled letter. Each letter appears under her chin, where you're already looking, with a ring showing how sure it is.", sim: "Her hand movements and the confidence numbers are scripted. On Specs, the camera and a hand-reading model would produce them." },
+  { t: "One letter was unclear", you: "Pinch <b>Ask her to repeat</b>. In person you'd raise your eyebrows or point at the “?”.", gl: "Show “?” instead of guessing. A wrong name is worse than a slow one.", sim: "The third letter is scripted to be too fast to read." },
+  { t: "Check and confirm", you: "Read M-A-Y-A and pinch <b>✓ Confirm “MAYA”</b>.", gl: "Nothing is final until you confirm. Then the name goes into the conversation list.", sim: "—" },
+  { t: "Sign her name back", you: "Pinch <b>Show me how</b>, copy M-A-Y-A, then pinch <b>I signed MAYA</b>.", gl: "Show the handshapes for her name so you can sign it back to her.", sim: "—" },
+  { t: "Done: you've met", you: "You both know each other's names.", gl: "Your speech → signs you can copy. Her signs → letters you can read. It never guesses.", sim: "Restart to watch again, or tick Auto-play to record a video." },
+];
+function narr(i) {
+  const ol = $("#steps");
+  ol.innerHTML = STEP_NAMES.map((n, k) => `<li class="${k < i ? "done" : k === i ? "now" : ""}">${k + 1}. ${n}</li>`).join("");
+  $("#nTitle").textContent = `Step ${i + 1} of ${STEP_NAMES.length} · ${NARR[i].t}`;
+  $("#nYou").innerHTML = NARR[i].you;
+  $("#nGl").innerHTML = NARR[i].gl;
+  $("#nSim").innerHTML = NARR[i].sim;
+}
+
+/* ---------------- step pieces ---------------- */
+const wave = $("#wave");
+for (let i = 0; i < 18; i++) { const b = document.createElement("i"); b.style.animationDelay = `${(i * 0.07) % 0.5}s`; wave.appendChild(b); }
+
+async function speakIntro() {
+  const line = "Hi, my name is Rafi";
+  show("#speech", true);
+  $("#speechTxt").textContent = "";
+  wave.classList.add("on");
+  log("microphone: hearing speech…");
+  if ($("#snd").checked && "speechSynthesis" in window) {
+    try { const u = new SpeechSynthesisUtterance(line + "."); u.rate = 0.95; speechSynthesis.speak(u); } catch (e) {}
+  }
+  for (const ch of line) { $("#speechTxt").textContent += ch; await sleep(70); }
+  wave.classList.remove("on");
+  log(`speech → text: “${line}” (final)`, "k");
+  await sleep(700);
+  log("text → ASL: HI · MY · NAME · R-A-F-I", "k");
+  show("#speech", false);
+}
+
+const RAFI = [
+  { w: "HI", pose: "OPEN", note: "Open hand at your forehead, then move it out, like a small salute.", motion: "out" },
+  { w: "MY", pose: "B", note: "Flat hand, palm on your chest." },
+  { w: "NAME", pose: "H", note: "Two fingers out sideways, tap them twice on the other hand's two fingers.", motion: "tap" },
+  { w: "R", pose: "R", note: "Cross your index and middle fingers." },
+  { w: "A", pose: "A", note: "Fist, thumb up at the side." },
+  { w: "F", pose: "F", note: "Touch index finger to thumb; other three fingers up." },
+  { w: "I", pose: "I", note: "Fist, only the little finger up." },
+];
+const MAYA = [
+  { w: "M", pose: "M", note: "Thumb tucked under your first three fingers." },
+  { w: "A", pose: "A", note: "Fist, thumb up at the side." },
+  { w: "Y", pose: "Y", note: "Thumb and little finger out, others folded." },
+  { w: "A", pose: "A", note: "Fist, thumb up at the side." },
+];
+async function playGhost(seq, sentence, cap) {
+  $("#learnCap").textContent = cap;
+  $("#learnSent").textContent = sentence;
+  $("#chips").innerHTML = seq.map((s) => `<span>${s.w}</span>`).join("");
+  show("#learn", true);
+  const chips = [...$("#chips").children];
+  for (let i = 0; i < seq.length; i++) {
+    chips.forEach((c, k) => { c.className = k < i ? "done" : k === i ? "now" : ""; });
+    $("#learnWord").textContent = seq[i].w;
+    $("#learnNote").textContent = seq[i].note;
+    await ghost.set(seq[i].pose, 380);
+    if (seq[i].motion === "out") await ghost.moveOut(26, 700);
+    else if (seq[i].motion === "tap") { await ghost.bounce(10, 260); await ghost.bounce(10, 260); }
+    else await ghost.bounce(5, 260);
+    await sleep(seq[i].motion ? 600 : 1000);
+  }
+  chips.forEach((c) => (c.className = "done"));
+}
+
+/* letter tiles under Maya's chin */
+const SLOT_X = (i) => 398 + i * 64, SLOT_Y = 300;
+const tiles = [];
+function handCenter() {
+  const v = $("#view").getBoundingClientRect(), h = mayaHand.root.getBoundingClientRect();
+  const s = v.width / 960;
+  return { x: (h.left - v.left) / s, y: (h.top - v.top) / s, w: h.width / s, h: h.height / s };
+}
+function placeBracket() {
+  const h = handCenter();
+  const b = $("#bracket");
+  b.style.left = h.x - 10 + "px"; b.style.top = h.y - 10 + "px";
+  b.style.width = h.w + 20 + "px"; b.style.height = h.h + 20 + "px";
+}
+function ringSvg(conf) {
+  const r = 21, c = 2 * Math.PI * r;
+  return `<svg width="46" height="46" viewBox="0 0 46 46"><circle cx="23" cy="23" r="${r}" fill="none" stroke="rgba(255,196,107,.18)" stroke-width="3"/>` +
+    (conf ? `<circle cx="23" cy="23" r="${r}" fill="none" stroke="#FFC46B" stroke-width="3" stroke-linecap="round" stroke-dasharray="${(c * conf) / 100} ${c}" transform="rotate(-90 23 23)"/>` : "") + `</svg>`;
+}
+async function letterLands(slot, letter, conf) {
+  const h = handCenter();
+  const t = document.createElement("div");
+  t.className = "tile" + (letter === "?" ? " unclear" : "");
+  t.innerHTML = ringSvg(letter === "?" ? 0 : conf) + `<b>${letter}</b><small>${letter === "?" ? "unsure" : conf + "%"}</small>`;
+  t.style.left = h.x + h.w / 2 - 28 + "px"; t.style.top = h.y + h.h / 2 - 34 + "px";
+  t.style.opacity = "0"; t.style.transform = "scale(.5)";
+  $("#tiles").appendChild(t);
+  await sleep(20);
+  t.style.opacity = "1"; t.style.transform = "scale(1)";
+  t.style.left = SLOT_X(slot) + "px"; t.style.top = SLOT_Y + "px";
+  tiles[slot] = t;
+  await sleep(460);
+}
+
+async function mayaSpells() {
+  status("👁 Her turn · watching Maya's hands", true);
+  log("turn → Maya. camera: hand reader on", "a");
+  await raiseArm();
+  await mayaHand.set("REST", 200);
+  placeBracket(); show("#bracket", true);
+  await sleep(400);
+  // M
+  await mayaHand.set("M", 300); await mayaHand.bounce(6, 240); await sleep(250);
+  log("hand reader → M · 96% sure → shown", "a"); SFX.tick(); await letterLands(0, "M", 96);
+  // A
+  await mayaHand.set("A", 280); await mayaHand.bounce(6, 240); await sleep(250);
+  log("hand reader → A · 93% sure → shown", "a"); SFX.tick(); await letterLands(1, "A", 93);
+  // Y: too fast, blurred
+  handMount.setAttribute("filter", "url(#mblur)");
+  await mayaHand.set("Y", 110); await mayaHand.sway(10, 220);
+  await mayaHand.set("A", 140);
+  handMount.removeAttribute("filter");
+  log("hand reader → Y 41% / I 33% · too unsure → NOT guessed", "a"); SFX.unclear(); await letterLands(2, "?", 0);
+  show("#unclearNote", true);
+  // A
+  await mayaHand.bounce(6, 240); await sleep(200);
+  log("hand reader → A · 95% sure → shown", "a"); SFX.tick(); await letterLands(3, "A", 95);
+  await sleep(300);
+  show("#bracket", false);
+  await mayaHand.set("REST", 250);
+  await lowerArm();
+  status("⚠ One letter unclear · ask her to repeat", true);
+}
+
+async function mayaRepeats() {
+  log("you asked to repeat letter 3", "k");
+  await raiseBrows(true);
+  await nod(1);
+  await raiseArm();
+  placeBracket(); show("#bracket", true);
+  await mayaHand.set("Y", 420); await mayaHand.bounce(5, 300); await sleep(600);
+  await raiseBrows(false);
+  log("hand reader → Y · 97% sure → replaces “?”", "a"); SFX.tick();
+  const t = tiles[2];
+  t.className = "tile";
+  t.innerHTML = ringSvg(97) + `<b>Y</b><small>97%</small>`;
+  t.style.transform = "scale(1.18)"; await sleep(220); t.style.transform = "scale(1)";
+  show("#unclearNote", false);
+  show("#bracket", false);
+  await mayaHand.set("REST", 250);
+  await lowerArm();
+  status("👁 Her letters: M A Y A · confirm when right", true);
+}
+
+async function fuseName() {
+  SFX.chime();
+  const cx = SLOT_X(1.5);
+  tiles.forEach((t) => { t.style.left = cx + "px"; t.style.opacity = "0"; t.style.transform = "scale(.6)"; });
+  await sleep(380);
+  const chip = $("#nameChip");
+  chip.style.transition = "none";
+  chip.style.left = cx - 46 + "px"; chip.style.top = SLOT_Y + 10 + "px";
+  chip.classList.remove("off"); chip.style.opacity = "1"; chip.style.transform = "scale(1.15)";
+  await sleep(30);
+  chip.style.transition = "";
+  await sleep(700);
+  chip.style.left = "740px"; chip.style.top = "150px"; chip.style.transform = "scale(.6)"; chip.style.opacity = "0";
+  await sleep(550);
+  threadAdd("Maya ✓ (her name)", true);
+  log("confirmed: name = MAYA (final) → conversation list", "k");
+  tiles.forEach((t) => t.remove()); tiles.length = 0;
+}
+
+/* ---------------- the scripted story ---------------- */
+async function story() {
+  narr(0);
+  log("Specs on. Closer not started.");
+  await pinch("Start Closer");
+
+  narr(1);
+  show("#consent", true);
+  status("⏸ Not listening yet");
+  log("consent card shown · mic off · camera off");
+  await pinch("I agree");
+  show("#consent", false);
+  log("consent given → mic on, hand reader ready", "k");
+
+  narr(2);
+  status("🎙 Your turn · speak or pick a phrase");
+  show("#thread", true);
+  await pinch("🎙 Say “Hi, my name is Rafi”");
+  await speakIntro();
+
+  narr(3);
+  status("🎙 Your turn · copy the signs");
+  for (;;) {
+    await playGhost(RAFI, "“Hi, my name is Rafi”", "SIGN IT · AT YOUR HANDS");
+    const r = await pinch("I signed it ✓", { secondary: "↻ Show again" });
+    if (r === "primary") break;
+  }
+  threadAdd("You: Hi, my name is Rafi");
+  show("#learn", false);
+  setMouth("smile");
+  await nod(2);
+  log("Maya nods: she understood you", "a");
+
+  narr(4);
+  await pinch("▶ Maya signs her name", { amber: true });
+  await mayaSpells();
+
+  narr(5);
+  await pinch("Ask her to repeat", { amber: true });
+  await mayaRepeats();
+
+  narr(6);
+  await pinch("✓ Confirm “MAYA”");
+  await fuseName();
+  status("🎙 Your turn");
+  setMouth("smile");
+
+  narr(7);
+  await pinch("Show me how to sign MAYA");
+  for (;;) {
+    await playGhost(MAYA, "Her name: MAYA", "SIGN IT BACK");
+    const r = await pinch("I signed MAYA ✓", { secondary: "↻ Show again" });
+    if (r === "primary") break;
+  }
+  show("#learn", false);
+  threadAdd("You: MAYA (signed back)");
+  setMouth("big");
+  SFX.chime();
+  await raiseArm();
+  await mayaHand.set("OPEN", 300);
+  await mayaHand.sway(14, 1100);
+  await mayaHand.set("REST", 250);
+  await lowerArm();
+
+  narr(8);
+  status("✓ Introduction complete");
+  show("#finale", true);
+  log("done: both names known, nothing guessed", "k");
+  await pinch("↻ Replay demo");
+  location.reload();
+}
+story();
+</script>
+</body>
+</html>
