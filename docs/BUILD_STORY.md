@@ -138,3 +138,5 @@ Every time a Snap or Devpost tool does real work, it gets a row here. These numb
 | 6 Dec | Lens Studio MCP `ConvertSvgToTexture` | Line-art handshape references (no AI) | 11 textures, 247×256 | `Assets/SignCheck/Handshapes`, commit `398cd1b` |
 | 6 Dec | Lens Studio MCP (all tools, main agent) | Scene wiring, preview config, logs, captures, conversions | 61 calls (hand count from the session transcript) | session log |
 | 6 Dec | Preview webcam input | Phone as head camera | Windows Virtual Camera (Phone Link) cannot be opened by Lens Studio; DroidCam needs its virtual output started | Lens Studio log `StreamGrabber::open` |
+| 7 Dec | Vitest (core) | Pinch counts in any hand shape when used for buttons (`anyShape`); pinch on 0.30 / off 0.45 palm widths | 89/89 pass (1 new) | `npm run check` |
+| 7 Dec | Lens Studio MCP `CapturePanelScreenshotTool` + `RunAndCollectLogsTool` | Checked the new sign checker HUD: buttons on top, coach + "looks like" cards in one row, hold-to-press | 2 layouts captured; lower ~45 % of the view left clear for the hand; hand picture no longer on a black square (blend mode Normal) | commit (this step) |

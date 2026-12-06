@@ -6,13 +6,16 @@
  * - 3D hand tracking gives the joints of one hand.
  * - The tested core (CloserCore/handshape) says which handshape it is and what
  *   to fix. This component only draws; it never decides.
- * - A dot follows your pinch point. Pinch over a glass button to press it.
+ * - A ring follows your pinch point. Buttons sit along the top of the view (a
+ *   forehead camera loses the hand near the bottom). Pinch on a button, or hold
+ *   the ring on it for a second, to press it.
  *
  * Words: R-A-F-I, then M-A-Y-A (the names from the introduction demo).
  */
 
 import {
   CoachState,
+  HANDSHAPE_TUNING,
   FINGER_NAMES,
   HandFeatures,
   handFeatures,
@@ -53,6 +56,10 @@ const JOINT_NAMES: Record<keyof HandJoints, string[]> = {
 };
 const PART_LABEL: Record<string, string> = { Index: "Index", Middle: "Middle", Ring: "Ring", Little: "Little", Thumb: "Thumb" };
 const RED = new vec4(1, 0.45, 0.45, 1);
+const DWELL_S = 1.1; // hold the ring on a button this long to press it
+const DWELL_GRACE_S = 0.25; // ring may slip off a button this long without losing the fill
+const BIG_X = -5.0, HOLD_Y = -1.2, HOLD_W = 3.8; // big letter and its hold bar, in coach-card units
+const HIT_PAD_X = 0.4, HIT_PAD_Y = 1.2; // easier hits than the drawn button
 const GREY = new vec4(0.75, 0.8, 0.85, 1);
 
 interface HudButton {
@@ -65,6 +72,8 @@ interface HudButton {
   h: number;
   onPress: () => void;
   flash: number;
+  fill: RoundedRectangle;
+  fillObj: SceneObject;
 }
 
 @component
@@ -103,7 +112,13 @@ export class SignCheckController extends BaseScriptComponent {
   /** Which hand is being read: "right", "left" or "". */
   hand = "";
   private coach = new SignCoach(600, 200);
-  private pinch = new PinchDetector();
+  // Any hand shape may pinch: a press only counts over a button.
+  private pinch = new PinchDetector(HANDSHAPE_TUNING, { anyShape: true });
+  private dwellBtn: HudButton | null = null;
+  private dwell = 0;
+  private dwellAway = 0;
+  /** Button already pressed by dwell; the ring must leave it before it can dwell again. */
+  private dwellLatched: HudButton | null = null;
   private wordIndex = 0;
 
   private hud: SceneObject;
@@ -182,28 +197,68 @@ export class SignCheckController extends BaseScriptComponent {
     let hover: HudButton | null = null;
     if (cur) {
       setLocal(this.cursor, cur.x, cur.y, 0.3);
-      hover = this.buttons.find((b) => Math.abs(cur.x - b.x) <= b.w / 2 && Math.abs(cur.y - b.y) <= b.h / 2) || null;
-      this.cursorRing.borderColor = additive(p.down ? MINT : withAlpha(TEXT, 0.9));
+      hover =
+        this.buttons.find((b) => Math.abs(cur.x - b.x) <= b.w / 2 + HIT_PAD_X && Math.abs(cur.y - b.y) <= b.h / 2 + HIT_PAD_Y) || null;
+      const on = p.down || !!hover;
+      this.cursorRing.borderColor = additive(on ? MINT : withAlpha(TEXT, 0.9));
       this.cursorDot.backgroundColor = additive(p.down ? MINT : withAlpha(TEXT, 0.5));
-      const s = p.down ? 0.7 : 1;
+      const s = p.down ? 0.7 : hover ? 1.25 : 1;
       this.cursor.getTransform().setLocalScale(new vec3(s, s, s));
     }
     if (p.pressed) {
-      if (hover) {
-        print(`[SignCheck] pinch → ${hover.name}`);
-        hover.flash = 0.35;
-        hover.onPress();
-      } else print("[SignCheck] pinch (not on a button)");
+      if (hover) this.pressButton(hover, "pinch");
+      else print("[SignCheck] pinch (not on a button)");
     }
+    this.updateDwell(hover, dtMs / 1000);
     for (const b of this.buttons) {
       b.flash = Math.max(0, b.flash - dtMs / 1000);
       if (b.flash > 0) b.g.setGlow(withAlpha(MINT, 0.55));
-      else if (b === hover) b.g.setGlow(withAlpha(TEXT, 0.18));
+      else if (b === hover) b.g.setGlow(withAlpha(TEXT, 0.25));
       else b.g.setGlow(null);
+      const f = b === this.dwellBtn ? Math.min(1, this.dwell / DWELL_S) : 0;
+      b.fillObj.enabled = f > 0.02;
+      if (f > 0.02) {
+        const w = b.w * f;
+        b.fill.size = new vec2(w, b.h);
+        b.fill.cornerRadius = Math.min(b.h / 2, w / 2);
+        setLocal(b.fillObj, -b.w / 2 + w / 2, 0, 0.012);
+      }
     }
 
     this.celebrate = Math.max(0, this.celebrate - dtMs / 1000);
     this.render();
+  }
+
+  private pressButton(b: HudButton, how: string): void {
+    print(`[SignCheck] ${how} → ${b.name}`);
+    b.flash = 0.35;
+    this.dwellBtn = null;
+    this.dwell = 0;
+    this.dwellLatched = b;
+    b.onPress();
+  }
+
+  /** Hold-to-press: the ring resting on a button fills it, then presses it. */
+  private updateDwell(hover: HudButton | null, dt: number): void {
+    if (hover !== this.dwellLatched) this.dwellLatched = null;
+    // Don't press buttons while the hand is holding the target letter.
+    const holding = !!this.state && this.state.hold > 0;
+    const target = hover && hover !== this.dwellLatched && !holding ? hover : null;
+    if (target && target === this.dwellBtn) {
+      this.dwell += dt;
+      this.dwellAway = 0;
+    } else if (target) {
+      this.dwellBtn = target;
+      this.dwell = dt;
+      this.dwellAway = 0;
+    } else if (this.dwellBtn) {
+      this.dwellAway += dt;
+      if (this.dwellAway > DWELL_GRACE_S || holding) {
+        this.dwellBtn = null;
+        this.dwell = 0;
+      }
+    }
+    if (this.dwellBtn && this.dwell >= DWELL_S) this.pressButton(this.dwellBtn, "hold");
   }
 
   private readHand(): HandJoints | null {
@@ -296,8 +351,7 @@ export class SignCheckController extends BaseScriptComponent {
   press(name: string): boolean {
     const b = this.buttons.find((x) => x.name === name);
     if (!b) return false;
-    b.flash = 0.35;
-    b.onPress();
+    this.pressButton(b, "test");
     return true;
   }
 
@@ -316,67 +370,74 @@ export class SignCheckController extends BaseScriptComponent {
     this.hud.getTransform().setLocalScale(new vec3(this.scale, this.scale, this.scale));
     print(`[SignCheck] view ${(2 * halfW).toFixed(1)} × ${(2 * halfH).toFixed(1)} cm at ${this.hudDistance} cm · HUD scale ${this.scale.toFixed(2)}`);
 
-    // Coach card at the top.
-    const cardW = 23, cardH = 12.5;
-    const cardY = this.halfH - cardH / 2 - 0.8;
-    const card = glass(this.hud, "CoachCard", cardW, cardH, { radius: 1.6 });
-    setLocal(card.obj, 0, cardY, 0);
+    // Buttons along the top of the view: a forehead camera loses the hand near the bottom.
+    const bh = 2.8;
+    const by = this.halfH - bh / 2 - 0.5;
+    this.addButton("AgainButton", "↺ Again", -7.7, by, 7.2, bh, () => this.again());
+    this.addButton("SkipButton", "Skip ▶", 0, by, 7.2, bh, () => this.skip());
+    this.addButton("WordButton", "Next word", 7.7, by, 7.2, bh, () => this.nextWord());
+    const hint = label(this.hud, "ButtonHint", "Pinch on a button, or hold the ring on it", 0.4, { color: withAlpha(TEXT, 0.75), boxW: 22 });
+    setLocal(hint.getSceneObject(), 0, by - bh / 2 - 0.55, 0.1);
+
+    // Coach card (left) and "looks like" card (right) in one row under the buttons,
+    // so the lower part of the view stays clear for the hand.
+    const cardW = 15.4, cardH = 10.4, refW = 7.6, gap = 0.5;
+    const rowTop = by - bh / 2 - 1.0;
+    const cardY = rowTop - cardH / 2;
+    const cardX = -DESIGN_W / 2 + 0.25 + cardW / 2;
+    const card = glass(this.hud, "CoachCard", cardW, cardH, { radius: 1.4 });
+    setLocal(card.obj, cardX, cardY, 0);
     const L = (name: string, text: string, cap: number, x: number, y: number, opts = {}) => {
       const t = label(card.obj, name, text, cap, opts);
       setLocal(t.getSceneObject(), x, y, 0.1);
       return t;
     };
-    L("CardCaption", "SIGN THIS LETTER", 0.42, -6.2, cardH / 2 - 1.1, { color: withAlpha(TEXT, 0.7), align: "left", boxW: 8 });
-    this.bigLetter = L("BigLetter", "R", 3.4, -8.3, 0.9, { color: TEXT });
-    for (let i = 0; i < 6; i++) this.wordLetters.push(L("WordLetter" + i, "", 0.75, 1.2 + i * 1.6, cardH / 2 - 1.25, {}));
-    this.howText = L("HowText", "", 0.5, 3.2, 1.6, { align: "left", boxW: 13, boxH: 3.2, wrap: true, color: withAlpha(TEXT, 0.92) });
+    L("CardCaption", "SIGN THIS LETTER", 0.4, -3.4, cardH / 2 - 1.0, { color: withAlpha(TEXT, 0.7), align: "left", boxW: 7 });
+    this.bigLetter = L("BigLetter", "R", 3.2, BIG_X, 1.0, { color: TEXT });
+    for (let i = 0; i < 6; i++) this.wordLetters.push(L("WordLetter" + i, "", 0.72, 1.2 + i * 1.15, cardH / 2 - 1.05, {}));
+    this.howText = L("HowText", "", 0.48, 2.1, 1.2, { align: "left", boxW: 9.8, boxH: 3.8, wrap: true, color: withAlpha(TEXT, 0.92) });
     // Live checks: Index ✓ Middle ✗ …
-    for (let i = 0; i < 5; i++) this.checkTexts.push(L("Check" + i, "", 0.45, -9 + i * 4.5, -2.6, { align: "center", boxW: 4.4 }));
-    this.tipText = L("TipText", "", 0.62, 0, -4.3, { boxW: 21, color: AMBER });
+    for (let i = 0; i < 5; i++) this.checkTexts.push(L("Check" + i, "", 0.52, -6.0 + i * 3.0, -2.4, { align: "center", boxW: 3.0 }));
+    this.tipText = L("TipText", "", 0.56, 0, -4.0, { boxW: 14.6, color: AMBER });
 
     // Hold bar under the big letter.
     const track = child(card.obj, "HoldTrack");
-    setLocal(track, -8.3, -1.3, 0.05);
+    setLocal(track, BIG_X, HOLD_Y, 0.05);
     const tr = track.createComponent(RoundedRectangle.getTypeName()) as RoundedRectangle;
-    tr.size = new vec2(4, 0.35);
+    tr.size = new vec2(HOLD_W, 0.35);
     tr.cornerRadius = 0.175;
     tr.backgroundColor = additive(withAlpha(TEXT, 0.18));
     this.holdBarObj = child(card.obj, "HoldBar");
     this.holdBar = this.holdBarObj.createComponent(RoundedRectangle.getTypeName()) as RoundedRectangle;
-    this.holdBar.size = new vec2(4, 0.35);
+    this.holdBar.size = new vec2(HOLD_W, 0.35);
     this.holdBar.cornerRadius = 0.175;
     this.holdBar.backgroundColor = additive(MINT);
 
-    // What the camera sees, just under the card.
-    const seeG = glass(this.hud, "SeePill", 11, 1.8, { radius: 0.9, shadow: false });
-    setLocal(seeG.obj, 5.5, cardY - cardH / 2 - 1.5, 0);
-
-    // Reference card on the left: a picture of the target handshape.
-    const refW = 8.4, refH = 10.6;
+    // Reference card to the right: a picture of the target handshape.
+    const refH = cardH;
     const ref = glass(this.hud, "HandRefCard", refW, refH, { radius: 1.2 });
-    setLocal(ref.obj, -DESIGN_W / 2 + refW / 2 + 0.3, cardY - cardH / 2 - 1.2 - refH / 2, 0);
-    const refCap = label(ref.obj, "HandRefCaption", "LOOKS LIKE", 0.38, { color: withAlpha(TEXT, 0.7), boxW: 8 });
-    setLocal(refCap.getSceneObject(), 0, refH / 2 - 0.8, 0.1);
-    this.refLetter = label(ref.obj, "HandRefLetter", "R", 0.9, { color: TEXT, boxW: 3 });
-    setLocal(this.refLetter.getSceneObject(), -refW / 2 + 1.1, refH / 2 - 1.0, 0.1);
+    setLocal(ref.obj, cardX + cardW / 2 + gap + refW / 2, cardY, 0);
+    const refCap = label(ref.obj, "HandRefCaption", "LOOKS LIKE", 0.36, { color: withAlpha(TEXT, 0.7), boxW: 7 });
+    setLocal(refCap.getSceneObject(), 0.6, refH / 2 - 0.8, 0.1);
+    this.refLetter = label(ref.obj, "HandRefLetter", "R", 0.85, { color: TEXT, boxW: 2.5 });
+    setLocal(this.refLetter.getSceneObject(), -refW / 2 + 1.0, refH / 2 - 0.95, 0.1);
     this.refImageObj = child(ref.obj, "HandRefImage");
-    setLocal(this.refImageObj, 0, -0.3, 0.08);
+    setLocal(this.refImageObj, 0, -0.25, 0.08);
     this.refImage = this.refImageObj.createComponent(RoundedRectangle.getTypeName()) as RoundedRectangle;
-    this.refImage.size = new vec2(7.3, 7.56);
+    this.refImage.size = new vec2(6.6, 6.84); // 247 × 256 px
     this.refImage.cornerRadius = 0.6;
     this.refImage.useTexture = true;
     this.refImage.textureMode = "Stretch";
     this.refImage.border = false;
-    const refNote = label(ref.obj, "HandRefNote", "as the other person sees it", 0.3, { color: withAlpha(TEXT, 0.6), boxW: 8 });
-    setLocal(refNote.getSceneObject(), 0, -refH / 2 + 0.6, 0.1);
-    this.seeText = label(seeG.obj, "SeeText", "", 0.55, { boxW: 10.5 });
-    setLocal(this.seeText.getSceneObject(), 0, 0, 0.1);
+    this.refImage.blendMode = 1; // Normal: keep the picture's transparent background (Disabled drew it black)
+    const refNote = label(ref.obj, "HandRefNote", "as the other person sees it", 0.28, { color: withAlpha(TEXT, 0.6), boxW: 7 });
+    setLocal(refNote.getSceneObject(), 0, -refH / 2 + 0.55, 0.1);
 
-    // Buttons along the bottom of the view.
-    const by = -this.halfH + 2.6;
-    this.addButton("AgainButton", "↺ Again", -7.6, by, 6.6, 2.8, () => this.again());
-    this.addButton("SkipButton", "Skip ▶", 0, by, 6.6, 2.8, () => this.skip());
-    this.addButton("WordButton", "Next word", 7.6, by, 6.6, 2.8, () => this.nextWord());
+    // What the camera sees, just under the row.
+    const seeG = glass(this.hud, "SeePill", 12, 1.8, { radius: 0.9, shadow: false });
+    setLocal(seeG.obj, 0, cardY - cardH / 2 - 1.4, 0);
+    this.seeText = label(seeG.obj, "SeeText", "", 0.55, { boxW: 11.5 });
+    setLocal(this.seeText.getSceneObject(), 0, 0, 0.1);
 
     // Pinch cursor.
     this.cursor = child(this.hud, "PinchCursor");
@@ -400,9 +461,16 @@ export class SignCheckController extends BaseScriptComponent {
   private addButton(name: string, text: string, x: number, y: number, w: number, h: number, onPress: () => void): void {
     const g = glass(this.hud, name, w, h, { radius: h / 2 });
     setLocal(g.obj, x, y, 0);
-    const t = label(g.obj, name + "Label", text, 0.62, { boxW: w - 0.6 });
+    const fillObj = child(g.obj, name + "_Fill");
+    const fill = fillObj.createComponent(RoundedRectangle.getTypeName()) as RoundedRectangle;
+    fill.size = new vec2(w, h);
+    fill.cornerRadius = h / 2;
+    fill.border = false;
+    fill.backgroundColor = additive(withAlpha(MINT, 0.45));
+    fillObj.enabled = false;
+    const t = label(g.obj, name + "Label", text, 0.66, { boxW: w - 0.6 });
     setLocal(t.getSceneObject(), 0, 0, 0.1);
-    this.buttons.push({ name, g, text: t, x, y, w, h, onPress, flash: 0 });
+    this.buttons.push({ name, g, text: t, x, y, w, h, onPress, flash: 0, fill, fillObj });
   }
 
   private render(): void {
@@ -421,7 +489,7 @@ export class SignCheckController extends BaseScriptComponent {
     if (s.done) {
       this.bigLetter.text = "✓";
       this.bigLetter.textFill.color = MINT;
-      this.howText.text = `You spelled ${s.word}! Pinch "Word: ${WORDS[(this.wordIndex + 1) % WORDS.length]}" for the next name, or "Again".`;
+      this.howText.text = `You spelled ${s.word}! Press "Word: ${WORDS[(this.wordIndex + 1) % WORDS.length]}" (top right) for the next name, or "Again".`;
       this.tipText.text = "Well done";
       this.tipText.textFill.color = MINT;
       for (const c of this.checkTexts) c.text = "";
@@ -445,9 +513,9 @@ export class SignCheckController extends BaseScriptComponent {
       this.tipText.text = this.celebrate > 0 ? "✓ Nice!" : s.tip;
       this.tipText.textFill.color = this.celebrate > 0 || (s.result && s.result.ok) ? MINT : AMBER;
       this.holdBarObj.enabled = s.hold > 0;
-      const w = Math.max(0.35, 4 * s.hold);
+      const w = Math.max(0.35, HOLD_W * s.hold);
       this.holdBar.size = new vec2(w, 0.35);
-      setLocal(this.holdBarObj, -8.3 - 2 + w / 2, -1.3, 0.08);
+      setLocal(this.holdBarObj, BIG_X - HOLD_W / 2 + w / 2, HOLD_Y, 0.08);
     }
 
     const refKey = s.done ? "" : s.target;

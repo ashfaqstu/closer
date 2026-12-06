@@ -213,6 +213,11 @@ describe('pinch', () => {
     expect(p.update(handFeatures(fist)).down).toBe(false);
   });
 
+  it('in anyShape mode, counts a pinch with the other fingers straight', () => {
+    const p = new PinchDetector(undefined, { anyShape: true });
+    expect(p.update(handFeatures(hand(SHAPES.F))).pressed).toBe(true);
+  });
+
   it('releases when the hand is lost', () => {
     const p = new PinchDetector();
     p.update(handFeatures(pinchHand));

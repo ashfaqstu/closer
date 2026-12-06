@@ -79,8 +79,9 @@ export const HANDSHAPE_TUNING = {
   touchGap: 0.3,
   spreadDeg: 12,
   crossMargin: 0.05,
-  pinchOn: 0.25,
-  pinchOff: 0.4,
+  // Webcam pinches read 0.15–0.3 palm widths thumb tip to index tip; a fist's resting thumb 0.37+.
+  pinchOn: 0.3,
+  pinchOff: 0.45,
 };
 
 // ---- small vector helpers (not exported: signPath exports its own) ----
@@ -270,10 +271,20 @@ export interface PinchState {
  * Thumb-to-index pinch with hysteresis. A pinch with the other three fingers
  * fully straight is the F handshape (or "OK"), not a click, so it is ignored.
  * So is a fist (index folded into the palm): the thumb rests near the index there.
+ *
+ * `anyShape` drops both guards: use it when a pinch only counts over a button,
+ * because a natural pinch often leaves the other fingers up or bends the index.
  */
+export interface PinchOptions {
+  anyShape?: boolean;
+}
+
 export class PinchDetector {
   private isDown = false;
-  constructor(private readonly t = HANDSHAPE_TUNING) {}
+  constructor(
+    private readonly t = HANDSHAPE_TUNING,
+    private readonly opts: PinchOptions = {},
+  ) {}
 
   update(f: HandFeatures | null): PinchState {
     const was = this.isDown;
@@ -281,7 +292,7 @@ export class PinchDetector {
     else {
       const fShape = f.state.middle === 'extended' && f.state.ring === 'extended' && f.state.pinky === 'extended';
       const fist = f.state.index === 'curled';
-      if (!this.isDown) this.isDown = f.pinchGap <= this.t.pinchOn && !fShape && !fist;
+      if (!this.isDown) this.isDown = f.pinchGap <= this.t.pinchOn && (!!this.opts.anyShape || (!fShape && !fist));
       else this.isDown = f.pinchGap < this.t.pinchOff;
     }
     return { down: this.isDown, pressed: this.isDown && !was, released: !this.isDown && was };
