@@ -25,7 +25,7 @@ export const PHRASE_BANK: PhraseBank = {
       gloss: 'HELLO',
       category: 'greeting',
       parameters: {
-        handshape: { label: 'Flat hand (B)', glyph: '✋' },
+        handshape: { label: 'Flat hand (B)', shape: 'B', glyph: '✋' },
         location: { label: 'Side of forehead', glyph: '🫡' },
         movement: { label: 'Out and away, like a salute', glyph: '↗' },
         palm: { label: 'Palm out', glyph: '🫸' },
@@ -42,7 +42,7 @@ export const PHRASE_BANK: PhraseBank = {
       gloss: 'THANK-YOU',
       category: 'courtesy',
       parameters: {
-        handshape: { label: 'Flat hand (B)', glyph: '✋' },
+        handshape: { label: 'Flat hand (B)', shape: 'B', glyph: '✋' },
         location: { label: 'Fingertips at chin', glyph: '👄' },
         movement: { label: 'Forward and down toward them', glyph: '↘' },
         palm: { label: 'Palm in, ending palm up', glyph: '🫴' },
@@ -59,7 +59,7 @@ export const PHRASE_BANK: PhraseBank = {
       gloss: 'PLEASE',
       category: 'courtesy',
       parameters: {
-        handshape: { label: 'Flat hand (B)', glyph: '✋' },
+        handshape: { label: 'Flat hand (B)', shape: 'B', glyph: '✋' },
         location: { label: 'Center of chest', glyph: '🫀' },
         movement: { label: 'Small circle on chest', glyph: '🔄' },
         palm: { label: 'Palm against chest', glyph: '🫳' },
@@ -76,7 +76,7 @@ export const PHRASE_BANK: PhraseBank = {
       gloss: 'HELP ME? (yes/no question)',
       category: 'request',
       parameters: {
-        handshape: { label: 'Thumb-up fist (A) on flat palm', glyph: '👍' },
+        handshape: { label: 'Thumb-up fist (A) on flat palm', shape: 'A', glyph: '👍' },
         location: { label: 'In front of chest', glyph: '🫀' },
         movement: { label: 'Both hands lift together', glyph: '⬆' },
         palm: { label: 'Base palm up', glyph: '🫴' },
@@ -93,7 +93,7 @@ export const PHRASE_BANK: PhraseBank = {
       gloss: 'AGAIN PLEASE',
       category: 'repair',
       parameters: {
-        handshape: { label: 'Bent hand into flat palm', glyph: '🤚' },
+        handshape: { label: 'Bent hand into flat palm', shape: 'B', glyph: '🤚' },
         location: { label: 'In front of body', glyph: '🫀' },
         movement: { label: 'Arc over and land in the palm', glyph: '⤵' },
         palm: { label: 'Base palm up', glyph: '🫴' },
@@ -110,7 +110,7 @@ export const PHRASE_BANK: PhraseBank = {
       gloss: 'SLOW PLEASE',
       category: 'repair',
       parameters: {
-        handshape: { label: 'Flat hand over back of other hand', glyph: '✋' },
+        handshape: { label: 'Flat hand over back of other hand', shape: 'B', glyph: '✋' },
         location: { label: 'In front of body', glyph: '🫀' },
         movement: { label: 'Slide slowly up the back of the hand', glyph: '🐢' },
         palm: { label: 'Palm down', glyph: '🫳' },
@@ -127,7 +127,7 @@ export const PHRASE_BANK: PhraseBank = {
       gloss: 'NICE MEET YOU',
       category: 'greeting',
       parameters: {
-        handshape: { label: 'Flat hands, then index fingers up', glyph: '☝' },
+        handshape: { label: 'Flat hands, then index fingers up', shape: 'B', glyph: '☝' },
         location: { label: 'In front of chest', glyph: '🫀' },
         movement: { label: 'Slide palm, then index hands meet', glyph: '🤝' },
         palm: { label: 'Palms facing each other to meet', glyph: '🫱' },
@@ -145,7 +145,7 @@ export const PHRASE_BANK: PhraseBank = {
       category: 'introduction',
       takesName: true,
       parameters: {
-        handshape: { label: 'Flat hand, then two fingers (H)', glyph: '✌' },
+        handshape: { label: 'Flat hand, then two fingers (H)', shape: 'H', glyph: '✌' },
         location: { label: 'Chest, then in front of body', glyph: '🫀' },
         movement: { label: 'Touch chest; H fingers tap twice', glyph: '👆' },
         palm: { label: 'Palm in, then palms sideways', glyph: '🫱' },
@@ -162,7 +162,7 @@ export const PHRASE_BANK: PhraseBank = {
       gloss: 'YES',
       category: 'answer',
       parameters: {
-        handshape: { label: 'Fist (S)', glyph: '✊' },
+        handshape: { label: 'Fist (S)', shape: 'S', glyph: '✊' },
         location: { label: 'In front of shoulder', glyph: '💪' },
         movement: { label: 'Nod the fist up and down', glyph: '↕' },
         palm: { label: 'Palm out', glyph: '🫸' },
@@ -179,7 +179,7 @@ export const PHRASE_BANK: PhraseBank = {
       gloss: 'NO',
       category: 'answer',
       parameters: {
-        handshape: { label: 'Index + middle snap to thumb', glyph: '🤏' },
+        handshape: { label: 'Index + middle snap to thumb', shape: 'open_h', glyph: '🤏' },
         location: { label: 'In front of shoulder', glyph: '💪' },
         movement: { label: 'Close fingers onto thumb', glyph: '✂' },
         palm: { label: 'Palm out/down', glyph: '🫳' },
@@ -196,7 +196,7 @@ export const PHRASE_BANK: PhraseBank = {
       gloss: 'SORRY',
       category: 'courtesy',
       parameters: {
-        handshape: { label: 'Fist (A)', glyph: '✊' },
+        handshape: { label: 'Fist (A)', shape: 'A', glyph: '✊' },
         location: { label: 'Center of chest', glyph: '🫀' },
         movement: { label: 'Circle on chest', glyph: '🔄' },
         palm: { label: 'Palm against chest', glyph: '🫳' },
@@ -213,7 +213,7 @@ export const PHRASE_BANK: PhraseBank = {
       gloss: 'UNDERSTAND YOU? (yes/no question)',
       category: 'repair',
       parameters: {
-        handshape: { label: 'Fist, index flicks up', glyph: '☝' },
+        handshape: { label: 'Fist, index flicks up', shape: 'S', glyph: '☝' },
         location: { label: 'Beside forehead', glyph: '🧠' },
         movement: { label: 'Index flicks up', glyph: '⬆' },
         palm: { label: 'Palm toward you', glyph: '🫲' },
@@ -230,7 +230,7 @@ export const PHRASE_BANK: PhraseBank = {
       gloss: 'BYE',
       category: 'greeting',
       parameters: {
-        handshape: { label: 'Open hand folding down', glyph: '👋' },
+        handshape: { label: 'Open hand folding down', shape: '5', glyph: '👋' },
         location: { label: 'Beside shoulder', glyph: '💪' },
         movement: { label: 'Fingers fold down together', glyph: '👋' },
         palm: { label: 'Palm out', glyph: '🫸' },

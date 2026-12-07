@@ -236,7 +236,8 @@ export class PhraseResolver {
     if (!this.dict || !this.opts.allowUnreviewed) return null;
     const whole = this.dict.card(text);
     if (whole) return whole;
-    const content = tokens(text).filter((w) => STOP_WORDS.indexOf(w) === -1);
+    // "the coffee" is one word to sign; "how are you" is two (HOW YOU), so pronouns count here too.
+    const content = tokens(text).filter((w) => SENTENCE_DROP.indexOf(w) === -1);
     return content.length === 1 ? this.dict.card(content[0]) : null;
   }
 
@@ -333,11 +334,17 @@ export function fingerspellCandidates(raw: string): string[] {
 export function contentWords(raw: string): string[] {
   const out: string[] = [];
   for (const w of tokens(normalize(raw))) {
-    if (STOP_WORDS.indexOf(w) !== -1 || out.indexOf(w) !== -1) continue;
+    if (SENTENCE_DROP.indexOf(w) !== -1 || out.indexOf(w) !== -1) continue;
     out.push(w);
   }
   return out;
 }
 
+/** Pronouns for other people are real signs in ASL (you point): a sentence keeps them ("how are you" → HOW YOU). I / me / my stay out. */
+const PRONOUNS = ['you', 'we', 'he', 'she'];
+
 /** Little words nobody needs fingerspelled. */
 const STOP_WORDS = ['a', 'an', 'the', 'is', 'am', 'are', 'i', 'my', 'me', 'to', 'of', 'and', 'it', 'in', 'on', 'you', 'we', 'he', 'she', 'do', 'be', 'so'];
+
+/** What a sentence leaves out when it is signed word by word: the little words, but not the pronouns. */
+const SENTENCE_DROP = STOP_WORDS.filter((w) => PRONOUNS.indexOf(w) === -1);

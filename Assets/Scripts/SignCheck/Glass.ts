@@ -17,7 +17,15 @@ export interface GlassOpts {
   /** Rim width, cm. */
   rim?: number;
   shadow?: boolean;
+  /**
+   * Minimal look only (see MINIMAL): "clear" = nothing drawn, text floats on the world (default);
+   * "button" = faint fill + thin outline, so it reads as pressable; "backdrop" = soft dark fill, no rim, for long text.
+   */
+  style?: "clear" | "button" | "backdrop";
 }
+
+/** Minimal HUD: no glass panels, text and pictures float on the world. Set false for the old liquid-glass look. */
+export const MINIMAL = true;
 
 export interface Glass {
   obj: SceneObject;
@@ -34,6 +42,8 @@ export function glass(parent: SceneObject, name: string, w: number, h: number, o
   const obj = child(parent, name);
   const radius = opts.radius !== undefined ? opts.radius : Math.min(h / 2, 1.6);
   const tint = opts.tint || new vec4(0.1, 0.12, 0.15, 0.42);
+
+  if (MINIMAL) return minimalGlass(obj, name, w, h, radius, opts.style || "clear");
 
   // No drop shadow by default: it darkened the view behind the panels.
   if (opts.shadow === true) {
@@ -120,6 +130,48 @@ export function glass(parent: SceneObject, name: string, w: number, h: number, o
     setGlow(c: vec4 | null) {
       glowObj.enabled = !!c;
       if (c) glow.backgroundColor = additive(c);
+    },
+  };
+}
+
+/** The minimal surface: same shape and API as glass(), but clear, a thin-outlined button, or a soft backdrop. */
+function minimalGlass(obj: SceneObject, name: string, w: number, h: number, radius: number, style: "clear" | "button" | "backdrop"): Glass {
+  const bodyObj = child(obj, name + "_Body");
+  const body = bodyObj.createComponent(RoundedRectangle.getTypeName()) as RoundedRectangle;
+  body.size = new vec2(w, h);
+  body.cornerRadius = radius;
+  body.gradient = false;
+  body.backgroundColor = c4(0, 0, 0, style === "button" ? 0.28 : style === "backdrop" ? 0.45 : 0);
+  body.border = style === "button";
+  if (style === "button") {
+    body.borderSize = 0.06;
+    body.borderColor = c4(1, 1, 1, 0.55);
+  }
+  if (style === "clear") body.enabled = false;
+
+  const glowObj = child(obj, name + "_Glow");
+  setLocal(glowObj, 0, 0, 0.01);
+  const glow = glowObj.createComponent(RoundedRectangle.getTypeName()) as RoundedRectangle;
+  glow.size = new vec2(w, h);
+  glow.cornerRadius = radius;
+  glow.border = false;
+  glowObj.enabled = false;
+  // Keep the glow the body's size when a button is resized.
+  const sync = () => {
+    glow.size = body.size;
+  };
+
+  return {
+    obj,
+    body,
+    w,
+    h,
+    setGlow(c: vec4 | null) {
+      glowObj.enabled = !!c;
+      if (c) {
+        sync();
+        glow.backgroundColor = additive(c);
+      }
     },
   };
 }

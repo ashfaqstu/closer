@@ -108,6 +108,10 @@ describe('sentence → words to sign in order', () => {
   it('drops little words and repeats', () => {
     expect(contentWords('I like coffee')).toEqual(['like', 'coffee']);
     expect(contentWords('my friend, my friend Kubo!')).toEqual(['friend', 'kubo']);
+    expect(contentWords('how are you')).toEqual(['how', 'you']);
+    // a sentence with a pronoun is not one dictionary word: it becomes HOW then YOU
+    expect(resolver.resolve('how are you').kind).not.toBe('phrase');
+    expect(contentWords('are we there')).toEqual(['we', 'there']);
   });
 });
 

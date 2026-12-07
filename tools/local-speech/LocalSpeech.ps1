@@ -21,8 +21,11 @@ $phrases = @(
   "hello", "thank you", "please", "can you help me", "please repeat", "please sign slowly",
   "nice to meet you", "my name is Rafi", "my name is Maya", "yes", "no", "sorry",
   "do you understand", "goodbye",
+  # everyday sentences, so they are recognised whole instead of as low-confidence dictation
+  "how are you", "what is your name", "nice to see you", "see you later", "good morning",
+  "I like coffee", "where is the bathroom", "I am fine", "thank you very much",
   # controls (handled by the Lens, not signed): hand over the turn / next step
-  "finish", "I'm done", "your turn", "over to you", "next", "done", "skip",
+  "finish", "I'm done", "your turn", "over to you", "next", "next sign", "done signing", "done", "skip",
   # confirm / redo what was heard
   "sign it", "confirm", "say again", "cancel"
 )
@@ -33,6 +36,7 @@ using System.Globalization;
 using System.Net;
 using System.Speech.Recognition;
 using System.Text;
+using System.Threading;
 
 public static class CloserLocalSpeech {
     static readonly object Gate = new object();
@@ -85,6 +89,31 @@ public static class CloserLocalSpeech {
             Console.WriteLine("heard (unsure): " + e.Result.Text + "  [confidence " + e.Result.Confidence.ToString("0.00") + "]");
         };
         eng.RecognizeAsync(RecognizeMode.Multiple);
+
+        // Watchdog: when Lens Studio restarts the Lens it can take the microphone, and the audio stream
+        // stops silently (no more level updates). Reconnect to the default microphone when that happens.
+        var dog = new Thread(() => {
+            int last = -1, still = 0;
+            while (true) {
+                Thread.Sleep(1000);
+                int now; lock (Gate) { now = lvi; }
+                still = now == last ? still + 1 : 0;
+                last = now;
+                if (still < 3) continue;
+                still = 0;
+                try {
+                    eng.RecognizeAsyncCancel();
+                    Thread.Sleep(400);
+                    eng.SetInputToDefaultAudioDevice();
+                    eng.RecognizeAsync(RecognizeMode.Multiple);
+                    Console.WriteLine("mic: audio had stopped, reconnected");
+                } catch (Exception ex) {
+                    Console.WriteLine("mic: reconnect failed, retrying (" + ex.Message + ")");
+                }
+            }
+        });
+        dog.IsBackground = true;
+        dog.Start();
 
         var http = new HttpListener();
         http.Prefixes.Add("http://localhost:" + port + "/");
