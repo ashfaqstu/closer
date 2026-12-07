@@ -7,6 +7,6 @@ Paste this:
 ```
 Closer project. Read only CONTINUE.md first; open other files only when a task needs them.
 Don't load skills or re-explore the repo unless needed. Keep replies short.
-Task: <write what you want, e.g. "I'm testing the sign checker with DroidCam on my forehead;
-letter F won't register — tune it from the [SignCheck] see: log lines">.
+Task: <write what you want, e.g. "I signed in; speech says X. Partner letter M won't register;
+tune it from the [SignCheck] see: log lines">.
 ```

@@ -7,3 +7,4 @@ export * from './scriptedPartner';
 export * from './signPath';
 export * from './conversation';
 export * from './handshape';
+export * from './liveLetters';

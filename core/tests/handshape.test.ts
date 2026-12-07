@@ -10,6 +10,8 @@ import {
   SignCoach,
   SUPPORTED_HANDSHAPES,
 } from '../src/handshape';
+import { canCheckWord, LIVE_LETTERS, LiveLetterFeed } from '../src/liveLetters';
+import { LetterBuffer } from '../src/letterBuffer';
 
 // ---- a synthetic right hand ----
 // Palm in the XY plane, fingers point +Y, the palm faces +Z, index on +X.
@@ -280,5 +282,53 @@ describe('sign coach', () => {
     expect(s.target).toBe('Q');
     expect(c.update(f('A'), 16).tip).toMatch(/No checker for Q/);
     expect(c.skip().done).toBe(true);
+  });
+});
+
+describe('live letters', () => {
+  const f = (l: string) => handFeatures(hand(SHAPES[l]));
+
+  it('samples at about 15 fps', () => {
+    const feed = new LiveLetterFeed();
+    expect(feed.sample(f('A'), 0)).not.toBeNull();
+    expect(feed.sample(f('A'), 30)).toBeNull();
+    expect(feed.sample(f('A'), 70)).not.toBeNull();
+  });
+
+  it('confidence grows as a reading stays steady', () => {
+    const feed = new LiveLetterFeed();
+    const confs: number[] = [];
+    for (let i = 0; i < 8; i++) confs.push(feed.sample(f('Y'), i * 70)!.confidence!);
+    expect(confs[0]).toBeLessThan(0.7);
+    expect(confs[7]).toBe(1);
+  });
+
+  it('spells MAYA into the no-guess buffer, with one commit per held letter', () => {
+    const feed = new LiveLetterFeed();
+    const buf = new LetterBuffer({ supported: LIVE_LETTERS });
+    let t = 0;
+    const hold = (l: string | null, ms: number) => {
+      for (let end = t + ms; t < end; t += 33) {
+        const o = feed.sample(l ? f(l) : null, t);
+        if (o) buf.push(o);
+      }
+    };
+    for (const l of ['M', 'A', 'Y', 'A']) {
+      hold(l, 1200);
+      hold(null, 200); // hand drops briefly between letters
+    }
+    expect(buf.text()).toBe('MAYA');
+  });
+
+  it('reports no hand when the hand is gone', () => {
+    const feed = new LiveLetterFeed();
+    expect(feed.sample(null, 0)).toEqual({ t: 0, handVisible: false });
+  });
+
+  it('knows which words the rules can check', () => {
+    expect(canCheckWord('Rafi')).toBe(true);
+    expect(canCheckWord('MAYA')).toBe(true);
+    expect(canCheckWord('SAM')).toBe(false);
+    expect(LIVE_LETTERS.split('').sort().join('')).toBe([...SUPPORTED_HANDSHAPES].sort().join(''));
   });
 });

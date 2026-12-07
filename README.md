@@ -48,12 +48,24 @@ Sign-language AR projects already exist, and many claim full translation ([compe
 - `core/` is plain TypeScript with no DOM, Node or Lens globals. It is unit-tested on a laptop and copied into the Lens (`npm run sync:lens` → `Assets/Scripts/CloserCore`).
 - Preview has no camera vision, so a **Scripted Partner** (badged DEMO) feeds labelled clips into the **real** letter logic. The stability rules, unclear state, confirmation and Echo all run for real. Only the frame source is scripted.
 
-## Status
+## Status (7 Dec 2026)
 
-| Tier | What | Status |
-|---|---|---|
-| T1 | Tested conversation core, phrase bank, scripted partner clips, docs | ✅ **done** (53 tests passing) |
-| T2–T9 | Plan with `plan-lens`, build with CLAD, output layer, QA, evidence, video | ☐ see [ROADMAP.md](ROADMAP.md) |
+Two builds of the same tested core:
+
+| Build | Where it runs | Partner letters | Speech | Tests |
+|---|---|---|---|---|
+| **Closer Live** (`Assets/Scripts/SignCheck/`) | Lens Studio preview with a **webcam** (laptop, or a phone worn on the forehead via DroidCam) | **Live**: 3D hand tracking → handshape rules → no-guess letter buffer. 11 letters: A B F I L M R U V W Y | AsrModule on your turn; phrase buttons when it can't run | LEAF L1–L3 pass (7 Dec), core 94/94 |
+| Closer for Specs (`Assets/Scripts/Closer/`) | SPECS Interactive preview | Scripted (badged DEMO) | Phrase chips + `asr()` hook | LEAF C1–C5 passed (2 Dec) |
+
+### Try Closer Live
+
+1. Lens Studio: Preview → phone device, input **Webcam**. Scene objects: `SignCheck` on; `Closer` and `InteractionKit` off (they are the Specs build).
+2. Optional: sign in to Lens Studio (top right) so speech works. Without sign-in the HUD says "Speech unavailable" and the phrase buttons do the same job.
+3. Raise a hand. A ring follows your pinch point. **Pinch on a button, or hold the ring on it for a second.** Buttons sit at the top of the view.
+4. **Start → I agree** (nothing is recorded or sent).
+5. **Your turn:** say "My name is Rafi" (or pinch the button). The card shows what you said, the ASL gloss, the five sign parts and the R‑A‑F‑I handshape pictures. **Practise RAFI** checks your own hand letter by letter.
+6. **Their turn ▶:** your partner fingerspells toward the camera. Letters appear only when held steady; otherwise "Unclear — please repeat". Use ⌫ Delete / Space / Clear, then **✓ Confirm**.
+7. Back on your turn: **Sign MAYA back** coaches you through their name. **Pin**, **Repeat**, **Pause** and **Stop** (clears everything) are always on the top row.
 
 ## Repo layout
 
@@ -104,8 +116,10 @@ Planned with the Devpost Learn **`plan-lens`** skill, built through **CLAD** and
 
 ## Limits (stated plainly)
 
-- In preview, partner recognition is **scripted** (DEMO). Live fingerspelling recognition on real SPECS is post-hackathon work (ROADMAP T10) and is **feel unproven**.
-- Only static letters are recognised. J and Z (motion letters) are shown in spelling playback but not recognised.
+- Live partner recognition runs on a **phone/laptop camera in Lens Studio**, not yet on SPECS (it needs the Specs camera plus a hand model; ROADMAP T10). In the Specs build it is **scripted** (DEMO).
+- Live letters: 11 static handshapes (A B F I L M R U V W Y), rule-based on 3D hand tracking, tuned on one signer. Not yet measured on other signers.
+- Speech needs internet and Lens Studio sign-in (AsrModule). Without it, phrase buttons replace speech.
+- J and Z (motion letters) are shown in spelling playback but not recognised.
 - Phrase-card descriptions are drafts until review. Reference clips are pending.
 
 ## Disclosure
