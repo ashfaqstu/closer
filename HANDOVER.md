@@ -30,19 +30,19 @@ For the product pitch, see [README.md](README.md). For the latest session notes,
 
 ### Try it by hand
 
-Raise a hand. A ring follows your index fingertip. **Pinch on a button** to press it. Options sits at the top middle; pinch it and the options fan out.
+Raise a hand. A ring follows your index fingertip. **Point at a button and hold** (index finger straight, about 0.75 s, a fill runs across it). No pinching. The main buttons sit along the bottom; everything else is under **More ⋯**. Research behind the design: [docs/ui/UX_RESEARCH.md](docs/ui/UX_RESEARCH.md).
 
-1. Options → **Start** → **I agree**. The camera and mic only start after this.
+1. **Start** → **I agree**. The camera and mic only start after this.
 2. **Your turn:** say something ("my name is Rafi").
    - It appears live in the caption, then as **HEARD · is this right?**
-   - Pinch **✓ Sign it** or say "sign it" to register it. Pinch **Say again** or say "say again" to drop it.
+   - Hold **✓ Sign it** or say "sign it" to register it. Hold **Say again** or say "say again" to drop it.
    - Nothing is registered until you confirm.
 3. The **step pane** at the bottom teaches it one step at a time:
    - Left: the picture of the current step.
    - Right: step n of m, what to do, and a **live line**: calibrate %, "Move left / closer", the checker's fix, or "✓ hold it".
-   - A **wireframe hand** shows where to put your hand. The first time, hold an open hand still for about 1.5 s to calibrate distance. To redo it: Options → Calibrate hand.
+   - The **target hand shape is drawn on your own hand** (it follows your wrist and size). Your fingers turn green when right and amber when wrong, and the pane names the one fix ("Fold your ring finger down") with a match meter. No calibration.
    - Say "next" to skip a step.
-4. Say **"finish"** (or Options → Their turn) to hand over.
+4. Say **"finish"** (or hold **Their turn**) to hand over.
    - Your partner fingerspells toward the camera. Letters appear only when held steady; otherwise "Unclear".
    - Confirm with ✓, then **Sign MAYA back** coaches you through their name.
 

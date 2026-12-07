@@ -38,3 +38,19 @@ Spec reference: *Closer Product & Technical Specification v1.0*, §03 "Exact MVP
 9. **Spec settings still to build:** Contrast Dark / Light and Card position Low / Mid (Options → Settings).
 
 Owner: teammate (HANDOVER.md, section A). Items 1–4 are the quickest wins for the demo video.
+
+## Update after the redesign (7 Dec, later)
+
+Fixed:
+- **No knob, no pinch.** A point-and-hold dock (2–3 main buttons plus More ⋯) and a More grid (fixes 5).
+- **Turn chip** at the top: YOUR TURN in mint, THEIR TURN in amber, with the status under it (fixes 1 and the old A6).
+- **Glass highlight** is now a hairline above the text (fixes 2).
+- **Their turn:** Confirm / Delete letter / Your turn always visible as buttons, and bigger letters (fixes 3).
+- **The idle button row** sits on the bottom edge (fixes 4).
+- **Hand guide redesigned:**
+  - the target shape is laid on the wearer's own hand, with no placing and no calibration;
+  - the wearer's fingers are drawn green or amber;
+  - one sentence names the fix, next to a match meter;
+  - the outline fades as you match (fixes 6; see [UX_RESEARCH.md](UX_RESEARCH.md)).
+
+Still open: 7 (dictionary badge in the step pane), 8 (dim the flat waveform), 9 (Contrast and Card position settings). The real-hand anchoring needs a check on webcam and on Specs.

@@ -10,8 +10,8 @@
  */
 
 import { RoundedRectangle } from "UIKit.lspkg/Scripts/Visuals/RoundedRectangle/RoundedRectangle";
-import { HANDSHAPE_RULES } from "../CloserCore/handshape";
-import { additive, child, setLocal, withAlpha, MINT, AMBER, TEXT } from "../Closer/Look";
+import { HANDSHAPE_RULES, HandFeatures } from "../CloserCore/handshape";
+import { additive, child, setLocal } from "../Closer/Look";
 
 export interface V2 {
   x: number;
@@ -210,56 +210,86 @@ export function placePose(pts: V2[], origin: V2, scale: number, mirror: boolean,
   });
 }
 
-interface Dot {
-  obj: SceneObject;
-  r: RoundedRectangle;
+/**
+ * Lay a pose ON the wearer's hand: wrist at their wrist, sized to their palm, turned
+ * the way their hand points. The outline then sits where the hand already is, so the
+ * only thing left to change is the hand's shape (no "where do I put it?").
+ */
+export function anchorPose(pts: V2[], mine: V2[], mirror: boolean): V2[] {
+  const w = mine[J.wrist];
+  const palm = Math.hypot(mine[J.index].x - mine[J.pinky].x, mine[J.index].y - mine[J.pinky].y);
+  const u = { x: mine[J.middle].x - w.x, y: mine[J.middle].y - w.y };
+  const v = { x: (mirror ? -1 : 1) * BASE.middle.x, y: BASE.middle.y };
+  const ang = Math.atan2(u.y, u.x) - Math.atan2(v.y, v.x);
+  const k = Math.max(0.3, palm) / Math.hypot(BASE.index.x - BASE.pinky.x, BASE.index.y - BASE.pinky.y);
+  const c = Math.cos(ang),
+    s = Math.sin(ang);
+  return pts.map((p) => {
+    const x = (mirror ? -p.x : p.x) * k,
+      y = p.y * k;
+    return { x: w.x + x * c - y * s, y: w.y + x * s + y * c };
+  });
 }
 
-function dot(parent: SceneObject, name: string, size: number, ring: boolean): Dot {
-  const obj = child(parent, name);
-  const r = obj.createComponent(RoundedRectangle.getTypeName()) as RoundedRectangle;
-  r.size = new vec2(size, size);
-  r.cornerRadius = size / 2;
-  r.border = ring;
-  if (ring) {
-    r.borderSize = 0.09;
-    r.backgroundColor = additive(withAlpha(TEXT, 0.05));
-  }
-  return { obj, r };
+export interface PartCheck {
+  part: string;
+  ok: boolean;
+  fix: string;
 }
 
-/** The wireframe (target) and the wearer's tracked points. */
-export class GhostHandView {
+/** Finger-by-finger checks for a non-letter hand shape (letters use the checker's rules). */
+export function shapeChecks(f: HandFeatures, code: string): PartCheck[] {
+  const sh = SHAPES[code];
+  if (!sh || typeof sh === "string") return [];
+  const names = ["index", "middle", "ring", "pinky"] as const;
+  const parts = ["Index", "Middle", "Ring", "Little"];
+  const words = ["index finger", "middle finger", "ring finger", "little finger"];
+  return names.map((n, i) => {
+    const st = f.state[n];
+    const want = sh.f[i];
+    if (want === "u") return { part: parts[i], ok: st === "extended", fix: `Straighten your ${words[i]}` };
+    if (want === "d") return { part: parts[i], ok: st === "curled", fix: `Fold your ${words[i]} down` };
+    return { part: parts[i], ok: st !== "extended", fix: `Bend your ${words[i]}` };
+  });
+}
+
+/** Which finger (0 thumb … 4 little) a bone belongs to; -1 for the palm. */
+const BONE_FINGER: number[] = BONES.map(([a, b]) => {
+  if (a === 0) return b === J.thumb ? 0 : -1;
+  const fa = Math.floor((a - 1) / 4),
+    fb = Math.floor((b - 1) / 4);
+  return fa === fb ? fa : -1;
+});
+
+/**
+ * A drawn hand: bones as rounded bars and joints as dots, coloured per finger.
+ * Used for the target outline (thick, see-through white), the wearer's own hand
+ * (thin, green / amber per finger) and the small outline in the step pane.
+ */
+export class HandView {
   readonly root: SceneObject;
   private bones: { obj: SceneObject; r: RoundedRectangle }[] = [];
-  private joints: Dot[] = [];
-  private rings: Dot[] = [];
-  private mine: Dot[] = [];
+  private joints: { obj: SceneObject; r: RoundedRectangle }[] = [];
 
-  constructor(parent: SceneObject, opts: { name?: string; mine?: boolean; dot?: number } = {}) {
-    const name = opts.name || "GhostHand";
-    const k = opts.dot || 1;
+  constructor(parent: SceneObject, name: string, opts: { joints?: number; z?: number } = {}) {
     this.root = child(parent, name);
-    setLocal(this.root, 0, 0, 0.45);
+    setLocal(this.root, 0, 0, opts.z !== undefined ? opts.z : 0.45);
     for (let i = 0; i < BONES.length; i++) {
       const obj = child(this.root, name + "Bone" + i);
       const r = obj.createComponent(RoundedRectangle.getTypeName()) as RoundedRectangle;
       r.border = false;
-      r.backgroundColor = additive(withAlpha(TEXT, 0.55));
       this.bones.push({ obj, r });
     }
-    for (let i = 0; i < 21; i++) {
-      const d = dot(this.root, name + "Joint" + i, 0.22 * k, false);
-      d.r.backgroundColor = additive(withAlpha(TEXT, 0.7));
-      this.joints.push(d);
-    }
-    for (let i = 0; i < 5; i++) this.rings.push(dot(this.root, name + "Tip" + i, 0.75 * k, true));
-    // The wearer's own wrist + five fingertips.
-    for (let i = 0; i < (opts.mine === false ? 0 : 6); i++) {
-      const d = dot(this.root, i === 0 ? "MyWrist" : "MyTip" + (i - 1), i === 0 ? 0.45 : 0.38, false);
-      setLocal(d.obj, 0, 0, 0.05);
-      this.mine.push(d);
-    }
+    const js = opts.joints || 0;
+    if (js > 0)
+      for (let i = 0; i < 21; i++) {
+        const obj = child(this.root, name + "Joint" + i);
+        const r = obj.createComponent(RoundedRectangle.getTypeName()) as RoundedRectangle;
+        r.size = new vec2(js, js);
+        r.cornerRadius = js / 2;
+        r.border = false;
+        this.joints.push({ obj, r });
+      }
     this.root.enabled = false;
   }
 
@@ -267,39 +297,25 @@ export class GhostHandView {
     if (this.root.enabled !== on) this.root.enabled = on;
   }
 
-  /** Draw the target pose (HUD points) with each fingertip ring lit when that part is right. */
-  setGhost(pts: V2[], tipOk: (boolean | null)[], thick: number): void {
+  /** Draw 21 points; `color(finger)` gives each finger's colour (-1 = palm). */
+  set(pts: V2[], thick: number, color: (finger: number) => vec4): void {
     BONES.forEach(([a, b], i) => {
       const p = pts[a],
         q = pts[b];
       const dx = q.x - p.x,
         dy = q.y - p.y;
-      const len = Math.max(0.01, Math.sqrt(dx * dx + dy * dy));
+      const len = Math.max(0.01, Math.hypot(dx, dy)) + thick; // overlap at the joints: one smooth stroke
       const bone = this.bones[i];
       bone.r.size = new vec2(len, thick);
       bone.r.cornerRadius = thick / 2;
+      bone.r.backgroundColor = additive(color(BONE_FINGER[i]));
       setLocal(bone.obj, (p.x + q.x) / 2, (p.y + q.y) / 2, 0);
       bone.obj.getTransform().setLocalRotation(quat.fromEulerAngles(0, 0, Math.atan2(dy, dx)));
     });
-    pts.forEach((p, i) => setLocal(this.joints[i].obj, p.x, p.y, 0.01));
-    TIPS.forEach((t, i) => {
-      const ring = this.rings[i];
-      setLocal(ring.obj, pts[t].x, pts[t].y, 0.02);
-      const ok = tipOk[i];
-      ring.r.borderColor = additive(ok === true ? MINT : ok === false ? AMBER : withAlpha(TEXT, 0.8));
+    this.joints.forEach((j, i) => {
+      setLocal(j.obj, pts[i].x, pts[i].y, 0.01);
+      const f = i === 0 ? -1 : Math.floor((i - 1) / 4);
+      j.r.backgroundColor = additive(color(f));
     });
-  }
-
-  /** The wearer's wrist and fingertips (HUD points), coloured like the rings; null hides them. */
-  setMine(pts: V2[] | null, tipOk: (boolean | null)[]): void {
-    for (let i = 0; i < this.mine.length; i++) {
-      const d = this.mine[i];
-      d.obj.enabled = !!pts;
-      if (!pts) continue;
-      const p = i === 0 ? pts[J.wrist] : pts[TIPS[i - 1]];
-      setLocal(d.obj, p.x, p.y, 0.05);
-      const ok = i === 0 ? null : tipOk[i - 1];
-      d.r.backgroundColor = additive(ok === true ? MINT : ok === false ? AMBER : withAlpha(TEXT, 0.9));
-    }
   }
 }

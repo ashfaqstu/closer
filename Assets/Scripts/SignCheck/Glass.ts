@@ -85,17 +85,18 @@ export function glass(parent: SceneObject, name: string, w: number, h: number, o
 
   // Specular streak along the top edge.
   const specObj = child(obj, name + "_Spec");
-  setLocal(specObj, -w * 0.12, h / 2 - Math.min(0.55, h * 0.12), 0.02);
+  // A hairline just inside the top rim: it catches the light without sitting on any text.
+  setLocal(specObj, -w * 0.1, h / 2 - 0.14, 0.02);
   const spec = specObj.createComponent(RoundedRectangle.getTypeName()) as RoundedRectangle;
-  spec.size = new vec2(w * 0.55, Math.min(0.28, h * 0.08));
-  spec.cornerRadius = Math.min(0.14, h * 0.04);
+  spec.size = new vec2(Math.max(0.5, w * 0.5 - h * 0.3), 0.06);
+  spec.cornerRadius = 0.03;
   spec.gradient = true;
   spec.setBackgroundGradient({
     type: "Linear",
     start: new vec2(-1, 0),
     end: new vec2(1, 0),
     stop0: { enabled: true, color: c4(1, 1, 1, 0.0), percent: 0 },
-    stop1: { enabled: true, color: c4(1, 1, 1, 0.5), percent: 0.35 },
+    stop1: { enabled: true, color: c4(1, 1, 1, 0.32), percent: 0.35 },
     stop2: { enabled: true, color: c4(1, 1, 1, 0.0), percent: 1 },
     stop3: { enabled: false },
     stop4: { enabled: false },

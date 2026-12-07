@@ -49,8 +49,9 @@ import { LIVE_LETTERS, LiveLetterFeed } from "../CloserCore/liveLetters";
 import { Earcon, Effect } from "../CloserCore/types";
 import { RoundedRectangle } from "UIKit.lspkg/Scripts/Visuals/RoundedRectangle/RoundedRectangle";
 import { additive, child, label, LabelOpts, setLocal, setTextScale, withAlpha, MINT, AMBER, TEXT } from "../Closer/Look";
+import { setTextRect } from "UIKit.lspkg/Scripts/Utility/UIKitUtilities";
 import { glass, Glass } from "./Glass";
-import { GhostHandView, ghostPose, hasPose, letterOf, placePose, J, TIPS, TIP_PARTS, V2 } from "./GhostHand";
+import { anchorPose, ghostPose, hasPose, HandView, letterOf, PartCheck, placePose, shapeChecks, J, V2 } from "./GhostHand";
 
 /** DEV ONLY: start on one screen for layout checks ("" in every commit). */
 const DEV_SHOW: string = "";
@@ -165,7 +166,7 @@ const WAVE_BARS = 32;
 const WAVE_STEP_S = 1 / 14; // waveform scroll speed
 const VOICE_MAX_W = 14;
 const CAL_HOLD_S = 1.5; // hold an open hand still this long to calibrate
-const GHOST_DEFAULT = { x: 0, y: -3.4, s: 2.4 }; // before calibration
+const GHOST_DEFAULT = { x: 0, y: -2.2, s: 2.4 }; // before calibration
 /** Said on its own, these run a control instead of becoming a sign card. */
 const VOICE_TURN = ["finish", "finished", "im done", "i am done", "your turn", "over to you", "over", "their turn", "done talking"];
 const VOICE_NEXT = ["next", "next sign", "next letter", "done", "done signing", "skip", "skip letter"];
@@ -185,6 +186,20 @@ const MAX_TILES = 10;
 const WORD_SLOTS = 8;
 
 // Options button feel: point to highlight, pinch to press. Holding never presses.
+/** Point-and-hold buttons (no pinch): hold the index fingertip on a button this long. */
+const DWELL_S = 0.75;
+const DOCK_H = 1.7; // button height (≥ 2° of view at arm's length)
+const SHEET_COLS = 3;
+/** The few buttons always visible per screen (the rest are under "More"). */
+const DOCK: Record<string, string[]> = {
+  idle: ["StartButton", "PractiseButton"],
+  consent: ["AgreeButton", "DeclineButton"],
+  you: ["ContextButton", "TurnButton"],
+  them: ["ConfirmButton", "BackspaceButton", "TurnButton"],
+  paused: ["ResumeButton", "PausedStopButton"],
+  stopped: ["RestartButton", "StoppedPractiseButton"],
+  practice: ["SkipButton", "BackButton"],
+};
 const HOVER_PAD = 0.45; // fingertip counts as on a target within its radius + this
 const PINCH_MEMORY_S = 0.6; // a pinch counts for what was under the fingertip this recently (closing the fingers moves it)
 const MENU_IDLE_S = 8; // the open ring closes after this long with no hand near it
@@ -226,6 +241,20 @@ function norm(text: string): string {
 
 /** What the fingertip can be on. */
 type Hover = "knob" | "expand" | "signit" | "again" | number;
+
+/** A point-and-hold button. */
+interface Pill {
+  key: string;
+  g: Glass;
+  label: Text;
+  fill: RoundedRectangle;
+  fillObj: SceneObject;
+  w: number;
+  h: number;
+  x: number;
+  y: number;
+  fire: () => void;
+}
 
 interface QStep {
   sign: boolean;
@@ -392,12 +421,12 @@ export class SignCheckController extends BaseScriptComponent {
   private stepOn = false;
   /** DEV ONLY: keep the options open for a screenshot. */
   private devHoldMenu = false;
-  private stepGhost: GhostHandView;
+  private stepGhost: HandView;
   private stepGhostShape = "";
   /** A sentence with no whole phrase: one sign (or fingerspelling) per word, in order. */
   private plan: { key: string; words: string[]; i: number; cardKey: string } | null = null;
   /** What the ghost hand worked out this frame, shown as text in the step pane. */
-  private ghostInfo: { calibrating: boolean; calPct: number; hand: boolean; moves: string[]; allOk: boolean } | null = null;
+  private ghostInfo: { calibrating: boolean; calPct: number; hand: boolean; moves: string[]; allOk: boolean; match: number; fix: string; checked: boolean } | null = null;
   // "show how" button and the instruction pane it expands (collapsed during a conversation, so it doesn't block the view)
   private expandBtn: Glass;
   private expandLabel: Text;
@@ -427,7 +456,25 @@ export class SignCheckController extends BaseScriptComponent {
   private voiceHighY = 0;
   private lastPartialAt = -100;
   // ghost hand: target wireframe + your tracked points; calibration of where / how far you sign
-  private ghost: GhostHandView;
+  /** The target hand shape, laid on the wearer's own hand. */
+  private ghostView: HandView;
+  /** The wearer's hand, finger by finger: green = right, amber = change this one. */
+  private myHand: HandView;
+  // point-and-hold controls
+  private dockPills: Pill[] = [];
+  private sheetRoot: SceneObject;
+  private sheetBg: Glass;
+  private sheetPills: Pill[] = [];
+  private sheetOpen = false;
+  private sheetIdle = 0;
+  private heardPills: Pill[] = [];
+  private dwell: { key: string; t: number } | null = null;
+  /** The control that just fired: the fingertip must leave it before it can fire again. */
+  private dwellLock = "";
+  private hoverKey = "";
+  private dockY = 0;
+  private dockW = 18;
+  private chipTitle: Text;
   private mine: V2[] | null = null;
   private mirrorHand = false;
   private handDist = 0;
@@ -548,8 +595,8 @@ export class SignCheckController extends BaseScriptComponent {
     if (screen === "listen") return;
     if (screen === "menu") {
       this.devHoldMenu = true;
-      this.menuScreen = this.screenFor();
-      return void this.setMenu(true, "dev");
+      this.sheetOpen = true;
+      return;
     }
     if (screen === "sentence") return void (cal(), this.heardFinal("I like coffee"), this.confirmHeard("dev"));
     if (screen === "outline") return void (cal(), this.convo.signWord("friend"));
@@ -758,9 +805,8 @@ export class SignCheckController extends BaseScriptComponent {
 
     const cur = h ? this.toHud(h.index[3]) : null;
     if (cur) this.logReach(cur);
-    const knobDist = cur ? Math.sqrt((cur.x - this.knobX) ** 2 + (cur.y - this.knobY) ** 2) : Infinity;
-    // A hand at the knob is the wearer reaching for a control, not signing.
-    const reaching = knobDist <= (this.menuOpen ? this.ringRadius() + BUB_R + HOVER_PAD : R_OUT + HOVER_PAD) || (!!cur && (this.onExpand(cur) || !!this.onHeardBtn(cur)));
+    // A fingertip on a button (or the More sheet open) is the wearer reaching for a control, not signing.
+    const reaching = this.sheetOpen || (!!cur && !!this.pillAt(cur));
 
     // Their turn: live letters into the no-guess buffer.
     const s = this.snap;
@@ -776,16 +822,21 @@ export class SignCheckController extends BaseScriptComponent {
       this.tickCoach(reaching ? null : this.features, dt * 1000);
     }
 
-    // Fingertip cursor and the knob.
-    const p = this.updatePinch();
-    this.cursor.enabled = !!cur;
-    this.updateMenu(cur, p.pressed, dt);
-    if (cur) {
+    // Fingertip cursor: point at a button and hold (no pinch).
+    this.updatePinch(); // kept for the pinch log only; it no longer presses anything
+    this.updateDock(cur, dt);
+    const showCursor = !!cur && (!!this.hoverKey || this.sheetOpen || !this.ghostTarget());
+    this.cursor.enabled = showCursor;
+    if (cur && showCursor) {
       setLocal(this.cursor, cur.x, cur.y, 0.3);
-      const on = p.down || this.hover !== null;
+      const frac = this.dwell ? Math.min(1, this.dwell.t / DWELL_S) : 0;
+      const on = !!this.hoverKey;
       this.cursorRing.borderColor = additive(on ? MINT : withAlpha(TEXT, 0.9));
-      this.cursorDot.backgroundColor = additive(p.down ? MINT : withAlpha(TEXT, 0.5));
-      const sc = p.down ? 0.7 : this.hover !== null ? 1.25 : 1;
+      this.cursorDot.backgroundColor = additive(on ? MINT : withAlpha(TEXT, 0.5));
+      const d = 0.38 + 0.8 * frac; // the dot fills the ring while you hold
+      this.cursorDot.size = new vec2(d, d);
+      this.cursorDot.cornerRadius = d / 2;
+      const sc = on ? 1.2 : 1;
       this.cursor.getTransform().setLocalScale(new vec3(sc, sc, sc));
     }
 
@@ -793,7 +844,7 @@ export class SignCheckController extends BaseScriptComponent {
     this.render();
     this.updateGhost(dt);
     this.renderWave(dt);
-    this.renderMenu(dt);
+    this.renderDock();
   }
 
   /** Lag-free pinch on raw joints with hysteresis. Any hand shape counts; it only acts on the options. */
@@ -1047,118 +1098,174 @@ export class SignCheckController extends BaseScriptComponent {
     return o ? this.textOf(o) : "";
   }
 
-  /** Bubbles fan out below the button (it sits at the top), left to right, never touching. */
-  private fan(): { r: number; angles: number[] } {
-    const n = Math.min(MAX_BUBBLES, this.options().length);
-    const span = Math.min(180, Math.max(0, (n - 1) * 40));
-    const step = n > 1 ? span / (n - 1) : 0;
-    const r = n > 1 ? Math.max(4.2, (BUB_R + 0.25) / Math.sin((step / 2) * (Math.PI / 180))) : 4.2;
-    const angles: number[] = [];
-    for (let i = 0; i < n; i++) angles.push(270 - span / 2 + i * step);
-    return { r, angles };
+  // ───────── point-and-hold controls ─────────
+
+  /** A button: frosted pill, label, and a fill that grows while the fingertip holds on it. */
+  private makePill(parent: SceneObject, name: string, w: number, h: number, labelCap = 0.46): Pill {
+    const g = glass(parent, name, w, h, { radius: h / 2, rim: 0.12, tint: SMOKE });
+    const fillObj = child(g.obj, name + "Fill");
+    const fill = fillObj.createComponent(RoundedRectangle.getTypeName()) as RoundedRectangle;
+    fill.border = false;
+    fill.cornerRadius = h / 2;
+    fill.backgroundColor = additive(withAlpha(MINT, 0.35));
+    fillObj.enabled = false;
+    const label = this.T(g.obj, name + "Label", "", labelCap, { boxW: w - 0.4, boxH: h, wrap: true });
+    setLocal(label.getSceneObject(), 0, 0, 0.1);
+    g.obj.enabled = false;
+    return { key: "", g, label, fill, fillObj, w, h, x: 0, y: 0, fire: () => {} };
   }
 
-  private ringRadius(): number {
-    return this.fan().r;
-  }
-
-  /** Place the option bubbles on the fan under the button. */
-  private layoutBubbles(): void {
-    const opts = this.options();
-    const f = this.fan();
-    const n = f.angles.length;
-    for (let i = 0; i < MAX_BUBBLES; i++) {
-      const b = this.bubbles[i];
-      b.opt = i < n ? opts[i] : null;
-      b.g.obj.enabled = this.menuOpen && i < n;
-      if (i >= n) continue;
-      const a = f.angles[i] * (Math.PI / 180);
-      b.x = this.knobX + Math.cos(a) * f.r;
-      b.y = this.knobY + Math.sin(a) * f.r;
-      setLocal(b.g.obj, b.x, b.y, 0.6);
+  private placePill(p: Pill, x: number, y: number, w: number): void {
+    p.x = x;
+    p.y = y;
+    if (Math.abs(p.w - w) > 0.01) {
+      p.w = w;
+      p.g.body.size = new vec2(w, p.h);
+      setTextRect(p.label, p.label.getSceneObject(), w - 0.4, p.h);
     }
+    setLocal(p.g.obj, x, y, 0.4);
   }
 
-  private setMenu(open: boolean, why: string): void {
-    if (open === this.menuOpen) return;
-    this.menuOpen = open;
-    this.menuIdle = 0;
-    this.layoutBubbles();
-    print(`[SignCheck] options ${open ? "open" : "closed"} (${why})`);
+  private visiblePills(): Pill[] {
+    const all = this.dockPills.concat(this.sheetPills, this.heardPills);
+    return all.filter((p) => p.g.obj.enabled && !!p.key);
   }
 
-  /** Point to highlight, pinch to press: the button opens the ring, a bubble runs its option. */
-  private updateMenu(cur: vec2 | null, pinched: boolean, dt: number): void {
+  private pillAt(c: vec2): Pill | null {
+    for (const p of this.visiblePills()) if (Math.abs(c.x - p.x) <= p.w / 2 + 0.25 && Math.abs(c.y - p.y) <= p.h / 2 + 0.25) return p;
+    return null;
+  }
+
+  /** What the dock shows now: the screen's main buttons, the rest under "More". */
+  private dockPlan(): { main: KnobOption[]; more: KnobOption[] } {
     const screen = this.screenFor();
-    if (screen !== this.menuScreen) {
-      this.menuScreen = screen;
-      this.setMenu(false, "screen changed");
-    } else if (this.menuOpen) this.layoutBubbles(); // labels/options can change while open
+    const opts = this.options();
+    const names = DOCK[screen] || [];
+    const main: KnobOption[] = [];
+    for (const n of names) {
+      const o = opts.find((x) => x.name === n);
+      if (o) main.push(o);
+    }
+    const more = opts.filter((o) => main.indexOf(o) === -1);
+    if (screen !== "consent") more.push({ name: "HelpButton", text: "", run: () => this.expandPanel(!this.detailsOpen) });
+    return { main, more };
+  }
 
-    // What is under the fingertip?
-    let hover: Hover | null = null;
-    if (cur) {
-      const dk = Math.sqrt((cur.x - this.knobX) ** 2 + (cur.y - this.knobY) ** 2);
-      if (dk <= R_IN + HOVER_PAD) hover = "knob";
-      else if (this.onExpand(cur)) hover = "expand";
-      else if (this.onHeardBtn(cur)) hover = this.onHeardBtn(cur);
-      else if (this.menuOpen) {
-        let best = BUB_R + HOVER_PAD;
-        this.bubbles.forEach((b, i) => {
-          if (!b.opt) return;
-          const d = Math.sqrt((cur.x - b.x) ** 2 + (cur.y - b.y) ** 2);
-          if (d <= best) {
-            best = d;
-            hover = i;
-          }
-        });
+  /** Hover + hold: the fill grows; at DWELL_S the button fires once (move off and back to fire again). */
+  private updateDock(cur: vec2 | null, dt: number): void {
+    const hit = cur ? this.pillAt(cur) : null;
+    if (this.dwellLock && (!hit || hit.key !== this.dwellLock)) this.dwellLock = "";
+    const pointing = !!this.features && this.features.state.index === "extended";
+    if (hit && hit.key !== this.dwellLock) {
+      if (!this.dwell || this.dwell.key !== hit.key) {
+        this.dwell = { key: hit.key, t: 0 };
+        print(`[SignCheck] pointing at ${hit.key}`);
       }
+      if (pointing) this.dwell.t += dt;
+      if (this.dwell.t >= DWELL_S) {
+        this.dwellLock = hit.key;
+        this.dwell = null;
+        this.play(SFX.letter);
+        print(`[SignCheck] held → ${hit.key}`);
+        hit.fire();
+      }
+    } else this.dwell = null;
+    this.hoverKey = hit ? hit.key : "";
+    // The More sheet closes by itself when the hand stays away from it.
+    if (this.sheetOpen) {
+      const near = !!hit && /^sheet:|^more$/.test(hit.key);
+      this.sheetIdle = near ? 0 : this.sheetIdle + dt;
+      if (this.sheetIdle > MENU_IDLE_S && !this.devHoldMenu) this.sheetOpen = false;
     }
-    if (hover !== this.hover && hover !== null) print(`[SignCheck] pointing at ${typeof hover === "number" ? this.bubbles[hover].opt!.name : hover === "knob" ? "options button" : hover === "expand" ? "show-how button" : hover === "signit" ? "Sign it" : "Say again"}`);
-    this.hover = hover;
-    const t = getTime();
-    if (hover !== null) this.lastHover = { target: hover, t };
+  }
 
-    // The open ring closes by itself when the hand has been away for a while.
-    if (this.menuOpen) {
-      const near = !!cur && Math.sqrt((cur.x - this.knobX) ** 2 + (cur.y - this.knobY) ** 2) <= this.ringRadius() + BUB_R + 2;
-      this.menuIdle = near ? 0 : this.menuIdle + dt;
-      if (this.menuIdle > MENU_IDLE_S && !this.devHoldMenu) this.setMenu(false, "hand away");
+  /** Lay out the dock and the More sheet for this frame (labels change with the conversation). */
+  private renderDock(): void {
+    const screen = this.screenFor();
+    const plan = this.dockPlan();
+    const g = this.guide;
+    const waiting = !!this.heard && screen === "you" && !(g && !g.done);
+    const showDock = !waiting;
+    // Dock: main buttons + More, centred in one row above the bottom slot.
+    const items: { key: string; text: string; fire: () => void; primary: boolean }[] = plan.main.map((o, i) => ({
+      key: "dock:" + o.name,
+      text: this.textOf(o),
+      fire: () => this.choose(o, "point"),
+      primary: i === 0,
+    }));
+    if (plan.more.length) items.push({ key: "more", text: this.sheetOpen ? "Close ✓" : "More ⋯", fire: () => ((this.sheetOpen = !this.sheetOpen), (this.sheetIdle = 0)), primary: false });
+    const gap = 0.35;
+    const moreW = 3.4;
+    // Sit right on top of whatever fills the bottom slot; on the bottom edge when it is empty.
+    const slotUsed = this.stepOn || this.voiceOn || this.pop.obj.enabled;
+    const dockY = slotUsed ? this.dockY : -this.halfH + EDGE + DOCK_H / 2;
+    const n = items.length;
+    const mainN = n - (plan.more.length ? 1 : 0);
+    const mainW = mainN ? Math.min(6.6, (this.dockW - gap * (n - 1) - (plan.more.length ? moreW : 0)) / mainN) : 0;
+    const total = mainW * mainN + (plan.more.length ? moreW : 0) + gap * (n - 1);
+    let x = -total / 2;
+    for (let i = 0; i < this.dockPills.length; i++) {
+      const p = this.dockPills[i];
+      const it = items[i];
+      const on = showDock && !!it;
+      this.show(p.g.obj, on);
+      if (!on) {
+        p.key = "";
+        continue;
+      }
+      const w = it.key === "more" ? moreW : mainW;
+      this.placePill(p, x + w / 2, dockY, w);
+      x += w + gap;
+      p.key = it.key;
+      p.fire = it.fire;
+      this.put(p.label, it.text, it.primary ? MINT : TEXT);
     }
-
-    if (!pinched) return;
-    // Closing the fingers moves the fingertip a little: use what it was on just before.
-    const target = hover !== null ? hover : this.lastHover && t - this.lastHover.t < PINCH_MEMORY_S ? this.lastHover.target : null;
-    if (target === null) {
-      print("[SignCheck] pinch (not on the options)");
-      return;
+    // More sheet: a grid under the turn chip.
+    this.show(this.sheetRoot, this.sheetOpen);
+    const sw = this.dockW;
+    const cw = (sw - 0.6 - gap * (SHEET_COLS - 1)) / SHEET_COLS;
+    const rows = Math.ceil(plan.more.length / SHEET_COLS);
+    const top = this.halfH - EDGE - 2.6;
+    const sheetH = rows * (DOCK_H + gap) + 0.4;
+    if (this.sheetOpen) {
+      this.sheetBg.body.size = new vec2(sw, sheetH);
+      setLocal(this.sheetBg.obj, 0, top - sheetH / 2, 0.2);
     }
-    this.lastHover = null;
-    if (target === "expand") {
-      this.play(SFX.letter);
-      this.expandPanel(!this.detailsOpen);
-      return;
+    for (let i = 0; i < this.sheetPills.length; i++) {
+      const p = this.sheetPills[i];
+      const o = plan.more[i];
+      const on = this.sheetOpen && !!o;
+      this.show(p.g.obj, on);
+      if (!on || !o) {
+        p.key = "";
+        continue;
+      }
+      const col = i % SHEET_COLS,
+        row = Math.floor(i / SHEET_COLS);
+      this.placePill(p, -sw / 2 + 0.3 + cw / 2 + col * (cw + gap), top - 0.2 - DOCK_H / 2 - row * (DOCK_H + gap), cw);
+      p.key = "sheet:" + o.name;
+      p.fire = () => {
+        this.sheetOpen = false;
+        this.choose(o, "point");
+      };
+      this.put(p.label, o.name === "HelpButton" ? (this.detailsOpen ? "Hide help" : "Show help") : this.textOf(o));
     }
-    if (target === "signit" || target === "again") {
-      this.play(SFX.letter);
-      if (target === "signit") this.confirmHeard("pinch");
-      else this.clearHeard("pinch");
-      return;
+    // Hold progress + hover glow on every visible button.
+    for (const p of this.dockPills.concat(this.sheetPills, this.heardPills)) {
+      if (!p.g.obj.enabled) continue;
+      const frac = this.dwell && this.dwell.key === p.key ? Math.min(1, this.dwell.t / DWELL_S) : 0;
+      p.fillObj.enabled = frac > 0;
+      if (frac > 0) {
+        const fw = Math.max(p.h, p.w * frac);
+        p.fill.size = new vec2(fw, p.h);
+        setLocal(p.fillObj, -p.w / 2 + fw / 2, 0, 0.03);
+      }
+      p.g.setGlow(this.hoverKey === p.key ? withAlpha(MINT, 0.22) : null);
     }
-    if (target === "knob") {
-      this.knobFlash = 0.3;
-      this.play(SFX.letter);
-      this.setMenu(!this.menuOpen, "pinch on button");
-      return;
-    }
-    const opt = this.bubbles[target as number].opt;
-    if (opt) this.choose(opt, "pinch");
   }
 
   private choose(o: KnobOption, how: string): void {
     print(`[SignCheck] ${how} → ${o.name}`);
-    this.knobFlash = 0.35;
-    this.setMenu(false, "chosen");
     o.run();
     this.syncGuide();
     this.render();
@@ -1390,22 +1497,31 @@ export class SignCheckController extends BaseScriptComponent {
     this.hud.getTransform().setLocalScale(new vec3(scale, scale, scale));
     const W = this.halfW, H = this.halfH;
     this.knobX = this.optionsOffsetX;
-    this.knobY = H - EDGE - R_OUT + this.optionsOffsetY;
+    this.knobY = H - EDGE - 1.0 + this.optionsOffsetY;
     print(`[SignCheck] view ${(2 * halfHcm * aspect).toFixed(1)} × ${(2 * halfHcm).toFixed(1)} cm (aspect ${aspect.toFixed(2)}) · HUD ±${W.toFixed(1)} × ±${H.toFixed(1)} units`);
 
     this.buildMenus();
 
-    // ── top corners: status + conversation (left), notices (right) ──
-    const sideW = W - R_OUT - 1.0 - EDGE;
-    this.statusText = this.topText(this.hud, "StatusLine", 0.34, -W + EDGE, H - EDGE, sideW, 1.6, "left", SOFT);
-    this.threadText = this.topText(this.hud, "ThreadText", 0.3, -W + EDGE, H - EDGE - 1.9, sideW, 2.2, "left", SOFT);
-    this.noticeText = this.topText(this.hud, "NoticeText", 0.38, W - EDGE - sideW, H - EDGE, sideW, 3, "right", TEXT);
+    // ── top: whose turn it is (chip, middle) · conversation (left) · what to do now (right) ──
+    const CHIP_W = 7.6,
+      CHIP_H = 2.0;
+    const chip = glass(this.hud, "TurnChip", CHIP_W, CHIP_H, { radius: CHIP_H / 2, rim: 0.12, tint: SMOKE });
+    setLocal(chip.obj, this.knobX, this.knobY, 0.3);
+    this.chipTitle = this.T(chip.obj, "TurnTitle", "", 0.56, { boxW: CHIP_W - 0.6 });
+    setLocal(this.chipTitle.getSceneObject(), 0, 0.33, 0.1);
+    this.statusText = this.T(chip.obj, "StatusLine", "", 0.3, { boxW: CHIP_W - 0.6, color: SOFT });
+    setLocal(this.statusText.getSceneObject(), 0, -0.42, 0.1);
+    const sideW = W - CHIP_W / 2 - 0.5 - EDGE;
+    this.threadText = this.topText(this.hud, "ThreadText", 0.36, -W + EDGE, H - EDGE, sideW, 3.2, "left", SOFT);
+    this.noticeText = this.topText(this.hud, "NoticeText", 0.42, W - EDGE - sideW, H - EDGE, sideW, 3.2, "right", TEXT);
 
     // ── the step pane along the bottom, instructions just above it ──
     const PW = Math.min(PANEL_MAX_W, 2 * W - 2 * EDGE);
     const queueY = -H + EDGE + QUEUE_H / 2;
     this.buildStep(PW, queueY);
     this.expandY = queueY + QUEUE_H / 2 + 0.35 + EXP_H / 2;
+    this.dockY = queueY + QUEUE_H / 2 + 0.45 + DOCK_H / 2;
+    this.dockW = PW;
     this.expandBtn = glass(this.hud, "ExpandButton", EXP_W, EXP_H, { radius: EXP_H / 2, rim: 0.12, tint: FROST });
     setLocal(this.expandBtn.obj, 0, this.expandY, 0.25);
     this.expandLabel = this.T(this.expandBtn.obj, "ExpandLabel", "", 0.36, { boxW: EXP_W - 0.4 });
@@ -1431,7 +1547,7 @@ export class SignCheckController extends BaseScriptComponent {
     const pitch = Math.min(1.25, tilesW / MAX_TILES);
     for (let i = 0; i < MAX_TILES; i++) {
       const x = pl + pitch / 2 + i * pitch;
-      const letter = this.T(this.spellRoot, "Tile" + i, "", 0.85, { boxW: pitch });
+      const letter = this.T(this.spellRoot, "Tile" + i, "", 1.05, { boxW: pitch });
       setLocal(letter.getSceneObject(), x, -0.15, 0.1);
       const conf = this.T(this.spellRoot, "TileConf" + i, "", 0.26, { boxW: pitch, color: SOFT });
       setLocal(conf.getSceneObject(), x, -0.95, 0.1);
@@ -1461,25 +1577,28 @@ export class SignCheckController extends BaseScriptComponent {
       this.wave.push(0);
     }
     this.voiceCaption = this.T(this.voice.obj, "VoiceCaption", "", 0.55, { boxW: vw - 1.0, boxH: 0.9 });
-    // Confirm what was heard: two pills just above the panel (only while something is waiting).
-    this.heardBtnY = VOICE_H / 2 + 0.35 + HEARD_BTN_H / 2;
+    // Confirm what was heard: two point-and-hold buttons just above the panel (only while something waits).
+    this.heardBtnY = VOICE_H / 2 + 0.45 + DOCK_H / 2;
     for (const b of HEARD_BTNS) {
-      const g = glass(this.voice.obj, b.name, b.w, HEARD_BTN_H, { radius: HEARD_BTN_H / 2, rim: 0.12, tint: FROST });
-      setLocal(g.obj, b.x, this.heardBtnY, 0.05);
-      const lb = this.T(g.obj, b.name + "Label", b.text, 0.42, { boxW: b.w - 0.3, color: b.key === "signit" ? MINT : TEXT });
-      setLocal(lb.getSceneObject(), 0, 0, 0.1);
-      g.obj.enabled = false;
-      this.heardBtns.push({ key: b.key, obj: g.obj, x: b.x, w: b.w, label: lb });
+      const p = this.makePill(this.hud, b.name, b.w + 0.6, DOCK_H);
+      this.put(p.label, b.text, b.key === "signit" ? MINT : TEXT);
+      p.fire = b.key === "signit" ? () => this.confirmHeard("point") : () => this.clearHeard("point");
+      p.x = b.x;
+      this.heardPills.push(p);
     }
     setLocal(this.voiceCaption.getSceneObject(), 0, -VOICE_H / 2 + 0.6, 0.1);
     this.voice.obj.enabled = false;
 
-    // ── Options button, top middle ──
-    this.buildKnob();
+    // ── point-and-hold dock (bottom) and the More sheet (top) ──
+    for (let i = 0; i < 4; i++) this.dockPills.push(this.makePill(this.hud, "DockButton" + i, 5, DOCK_H, 0.48));
+    this.sheetRoot = child(this.hud, "MoreSheet");
+    this.sheetBg = glass(this.sheetRoot, "MoreSheetBg", PW, 4, { radius: 1.0, tint: SMOKE });
+    for (let i = 0; i < 15; i++) this.sheetPills.push(this.makePill(this.sheetRoot, "SheetButton" + i, 5, DOCK_H, 0.42));
+    this.sheetRoot.enabled = false;
 
-    // ── ghost hand (target wireframe + your fingertips) ──
-    this.ghost = new GhostHandView(this.hud);
-    this.loadCalibration();
+    // ── the target hand shape (laid on your hand) and your own hand, finger by finger ──
+    this.ghostView = new HandView(this.hud, "GhostHand", { z: 0.42 });
+    this.myHand = new HandView(this.hud, "MyHand", { joints: 0.26, z: 0.46 });
 
     // Fingertip cursor (last, so it draws on top).
     this.cursor = child(this.hud, "PinchCursor");
@@ -1519,7 +1638,7 @@ export class SignCheckController extends BaseScriptComponent {
     setLocal(picObj, x0 + pw / 2, 0.35, 0.08);
     const pic = this.picture(picObj, pw);
     // A small outline of the hand shape when there is no letter picture (most dictionary signs).
-    this.stepGhost = new GhostHandView(p, { name: "StepGhost", mine: false, dot: 0.55 });
+    this.stepGhost = new HandView(p, "StepGhost", { joints: 0.14, z: 0.1 });
     setLocal(this.stepGhost.root, x0 + pw / 2, 0.35, 0.1);
     const big = this.T(p, "StepBig", "", 2.0, { boxW: pw + 0.4 });
     setLocal(big.getSceneObject(), x0 + pw / 2, 0.35, 0.1);
@@ -1528,13 +1647,13 @@ export class SignCheckController extends BaseScriptComponent {
     this.rect(p, "StepDivider", 0.035, QUEUE_H - 1.0, withAlpha(TEXT, 0.28), x0 + pw + 0.4, 0);
     const xr = x0 + pw + 0.8;
     const rw = PW / 2 - 0.5 - xr;
-    const progress = this.TL(p, "StepProgress", "", 0.36, xr, QUEUE_H / 2 - 0.8, rw, { color: SOFT });
-    const todo = this.TL(p, "StepDo", "", 0.46, xr, 0.45, rw, { boxH: 1.2, wrap: true });
+    const progress = this.TL(p, "StepProgress", "", 0.38, xr, QUEUE_H / 2 - 0.8, rw, { color: SOFT });
+    const todo = this.TL(p, "StepDo", "", 0.5, xr, 0.45, rw, { boxH: 1.2, wrap: true });
     const live = this.TL(p, "StepLive", "", 0.55, xr, -0.7, rw, { boxH: 0.8, wrap: true, color: AMBER });
-    const more = this.TL(p, "StepMore", "", 0.36, xr, -1.5, rw, { boxH: 0.8, wrap: true, color: SOFT });
+    const more = this.TL(p, "StepMore", "", 0.38, xr, -1.5, rw, { boxH: 0.8, wrap: true, color: SOFT });
     const checks: Text[] = [];
     for (let i = 0; i < 5; i++) {
-      const t = this.T(p, "StepCheck" + i, "", 0.36, { boxW: rw / 5 });
+      const t = this.T(p, "StepCheck" + i, "", 0.38, { boxW: rw / 5 });
       setLocal(t.getSceneObject(), xr + (i + 0.5) * (rw / 5), -1.5, 0.1);
       checks.push(t);
     }
@@ -1601,7 +1720,7 @@ export class SignCheckController extends BaseScriptComponent {
     if (outline && outline !== this.stepGhostShape) {
       this.stepGhostShape = outline;
       const pose = ghostPose(outline);
-      this.stepGhost.setGhost(placePose(pose.pts, { x: -0.25, y: -1.35 }, 1.3, false, pose.turn), [null, null, null, null, null], 0.07);
+      this.stepGhost.set(placePose(pose.pts, { x: -0.25, y: -1.35 }, 1.3, false, pose.turn), 0.16, () => withAlpha(TEXT, 0.85));
     }
     this.put(st.big, pic || outline ? "" : now ? (now.sign ? "" : now.label) : "✓", MINT);
     this.put(st.label, now ? (now.sign ? now.label : `Letter ${now.label}`) : "Done", MINT);
@@ -1612,10 +1731,9 @@ export class SignCheckController extends BaseScriptComponent {
     const s = this.state;
     let todo = "", live = "", liveCol = AMBER, more = "", hold = -1;
     let checks: { part: string; ok: boolean }[] = [];
-    const moveText = (): string => (gi && gi.moves.length ? `Move ${gi.moves.join(" · ")}` : "");
     if (!now || (!g.onSign && s && s.done)) {
       todo = s && !g.onSign ? `✓ You spelled ${s.word}!` : g.sign ? `✓ You signed ${g.sign.english}` : "✓ Done";
-      live = screen === "practice" ? "Well done. Next word, or Again (in Options)." : 'Say something else, or say "finish" to hand over.';
+      live = screen === "practice" ? "Well done. Next word, or Again (under More ⋯)." : 'Say something else, or say "finish" to hand over.';
       liveCol = MINT;
     } else if (gi && gi.calibrating) {
       todo = "First, calibrate: hold your open hand up where you like to sign, and keep it still.";
@@ -1626,21 +1744,22 @@ export class SignCheckController extends BaseScriptComponent {
       const pr = g.sign.params;
       todo = `Sign ${g.sign.english} · Hand: ${pr[0].text}`;
       more = `Where: ${pr[1].text} · Move: ${pr[2].text}`;
-      if (!hand) (live = "Hold your hand up in the outline"), (liveCol = TEXT);
-      else if (moveText()) live = moveText();
-      else if (!letterOf(g.sign.shape)) (live = 'Match the outline, do the movement, then say "next"'), (liveCol = TEXT);
-      else if (!gi || gi.allOk) (live = 'Hand shape ✓ · do the movement, then say "next"'), (liveCol = MINT);
-      else live = "Shape your hand like the outline";
+      if (!hand) (live = "Raise your hand: the outline sits on it"), (liveCol = TEXT);
+      else if (gi && gi.checked && !gi.allOk) live = gi.fix;
+      else if (gi && gi.checked) (live = 'Shape ✓ · now the movement, then say "next"'), (liveCol = MINT);
+      else (live = 'Match the outline, do the movement, then say "next"'), (liveCol = TEXT);
+      if (hand && gi && gi.checked) hold = Math.max(0.04, gi.match);
     } else if (s) {
       todo = `${s.target}: ${s.how || "no checker for this letter yet."}`;
       checks = s.result && hand ? s.result.checks : [];
       hold = s.hold;
       if (this.celebrate > 0) (live = "✓ Nice!"), (liveCol = MINT);
       else if (/^No checker/.test(s.tip)) live = 'No checker for this letter yet: say "next" to skip';
-      else if (!hand) (live = "Hold your hand up in the outline"), (liveCol = TEXT);
-      else if (moveText()) live = moveText();
+      else if (!hand) (live = "Raise your hand: the outline sits on it"), (liveCol = TEXT);
       else if (s.result && s.result.ok) (live = `✓ ${s.target}: hold it steady`), (liveCol = MINT);
-      else live = s.tip;
+      else live = (gi && gi.fix) || s.tip;
+      // The bar: how much of the shape is right, then (once right) how long you've held it.
+      if (hold <= 0 && hand && gi && gi.checked) hold = Math.max(0.04, gi.match * 0.999);
     }
     this.put(st.todo, todo);
     this.put(st.live, live, liveCol);
@@ -1653,6 +1772,7 @@ export class SignCheckController extends BaseScriptComponent {
     if (hold > 0) {
       const w = Math.max(0.2, st.holdW * Math.min(1, hold));
       st.holdBar.size = new vec2(w, 0.16);
+      st.holdBar.backgroundColor = additive(hold >= 0.999 || (gi && gi.allOk) ? MINT : withAlpha(AMBER, 0.9));
       setLocal(st.holdObj, st.holdX0 + w / 2, -QUEUE_H / 2 + 0.38, 0.07);
     }
   }
@@ -1777,7 +1897,6 @@ export class SignCheckController extends BaseScriptComponent {
         { name: "ContextButton", text: "", run: () => this.contextAction().run() },
         { name: "SpellButton1", text: "", run: () => this.spellCandidate(1) },
         { name: "SpellButton2", text: "", run: () => this.spellCandidate(2) },
-        { name: "CalibrateButton", text: "Calibrate hand", run: () => this.recalibrate() },
         ...QUICK.map(phrase),
       ],
       Them: [
@@ -1804,7 +1923,6 @@ export class SignCheckController extends BaseScriptComponent {
       Practice: [
         { name: "BackButton", text: "Back", run: () => this.endPractice() },
         { name: "SkipButton", text: "Skip letter", run: () => (this.state = this.coach.skip()) },
-        { name: "CalibrateButton", text: "Calibrate hand", run: () => this.recalibrate() },
         { name: "AgainButton", text: "Again", run: () => this.practice && this.startPractice(this.practice.word, this.practice.free) },
         {
           name: "WordButton",
@@ -1816,34 +1934,6 @@ export class SignCheckController extends BaseScriptComponent {
         },
       ],
     };
-  }
-
-  /** The Options button (top middle) and the option bubbles that fan out under it. */
-  private buildKnob(): void {
-    const root = child(this.hud, "KnobRoot");
-    setLocal(root, this.knobX, this.knobY, 0.3);
-    glass(root, "KnobOuter", R_OUT * 2, R_OUT * 2, { radius: R_OUT, rim: 0.12, tint: FROST });
-    this.knobInner = glass(root, "Knob", R_IN * 2, R_IN * 2, { radius: R_IN, rim: 0.16, tint: FROST });
-    setLocal(this.knobInner.obj, 0, 0, 0.06);
-    this.knobIcon = this.T(this.knobInner.obj, "KnobIcon", "•••", 0.6, { boxW: 3, color: MINT });
-    setLocal(this.knobIcon.getSceneObject(), 0, 0.45, 0.1);
-    this.knobLabel = this.T(this.knobInner.obj, "KnobLabel", "Options", 0.42, { boxW: 3.1, boxH: 1.2, wrap: true });
-    setLocal(this.knobLabel.getSceneObject(), 0, -0.5, 0.1);
-    const hint = this.T(this.hud, "KnobHint", "Point to highlight · pinch to open", 0.3, { boxW: 9, color: SOFT });
-    setLocal(hint.getSceneObject(), this.knobX, this.knobY - R_OUT - 0.5, 0.3);
-    this.knobHint = hint.getSceneObject();
-
-    // Option bubbles (placed when the fan opens), drawn over everything else.
-    this.menuRoot = child(this.hud, "OptionsRing");
-    for (let i = 0; i < MAX_BUBBLES; i++) {
-      const g = glass(this.menuRoot, "Option" + i, BUB_R * 2, BUB_R * 2, { radius: BUB_R, rim: 0.14, tint: SMOKE });
-      const icon = this.T(g.obj, "OptionIcon" + i, "", 0.5, { boxW: 2.2, color: MINT });
-      setLocal(icon.getSceneObject(), 0, 0.42, 0.1);
-      const lbl = this.T(g.obj, "OptionLabel" + i, "", 0.3, { boxW: 2.2, boxH: 0.9, wrap: true });
-      setLocal(lbl.getSceneObject(), 0, -0.38, 0.1);
-      g.obj.enabled = false;
-      this.bubbles.push({ g, icon, label: lbl, x: 0, y: 0, opt: null });
-    }
   }
 
   private cycleTextSize(): void {
@@ -1908,23 +1998,21 @@ export class SignCheckController extends BaseScriptComponent {
     const waiting = !!this.heard && screen === "you" && !(g0 && !g0.done);
     const open = !this.stepOn && !waiting && (!collapsible || this.detailsOpen);
     this.show(this.guidePanelObj, open);
-    this.show(this.expandBtn.obj, collapsible && !waiting);
-    if (collapsible) {
-      const what = screen === "them" ? "tips" : screen === "you" || screen === "practice" ? "how to sign it" : "details";
-      this.put(this.expandLabel, this.detailsOpen ? "▼ Hide" : this.hover === "expand" ? "Pinch to expand" : `▲ Show ${what}`);
-    }
+    this.show(this.expandBtn.obj, false); // help now lives under More ⋯
     setLocal(this.pop.obj, 0, open ? this.popHighY : this.popLowY, 0.3);
     // Your turn and nothing to sign right now: listen, with a live caption and waveform.
     const g = this.guide;
     this.voiceOn = screen === "you" && !(g && !g.done);
     this.show(this.voice.obj, this.voiceOn);
+    if (!this.voiceOn) for (const p of this.heardPills) this.show(p.g.obj, false);
     if (this.voiceOn) {
       this.voiceY = open ? this.voiceHighY : this.voiceLowY;
       setLocal(this.voice.obj, 0, this.voiceY, 0.3);
       this.renderVoiceText();
-      for (const b of this.heardBtns) {
-        this.show(b.obj, waiting);
-        if (waiting) b.obj.getTransform().setLocalScale(this.hover === b.key ? new vec3(1.08, 1.08, 1) : vec3.one());
+      for (const p of this.heardPills) {
+        this.show(p.g.obj, waiting);
+        p.key = waiting ? (p.g.obj.name === "SignItButton" ? "signit" : "again") : "";
+        if (waiting) setLocal(p.g.obj, p.x, this.voiceY + this.heardBtnY, 0.4), (p.y = this.voiceY + this.heardBtnY);
       }
     }
     this.renderPopup(screen);
@@ -1938,7 +2026,7 @@ export class SignCheckController extends BaseScriptComponent {
     const talking = !!this.partialText && now - this.partialAt < 2.5 && (!h || this.partialAt > h.at);
     if (h && !talking) {
       this.put(this.voiceTag, h.conf < 0.5 ? "● HEARD (not sure) · is this right?" : "● HEARD · is this right?", AMBER);
-      this.put(this.voiceCaption, `"${h.text}"  ·  pinch ✓ Sign it, or say it again`, TEXT);
+      this.put(this.voiceCaption, `"${h.text}"  ·  hold ✓ Sign it, or say it again`, TEXT);
       return;
     }
     this.put(this.voiceTag, listening ? "● LISTENING · say what you want to sign" : this.speech === "starting" ? "○ STARTING THE MIC…" : "○ MIC OFF", listening ? MINT : AMBER);
@@ -2047,81 +2135,44 @@ export class SignCheckController extends BaseScriptComponent {
     return "";
   }
 
+  /**
+   * The target shape is laid on your own hand (wrist, palm size, direction), so you only change
+   * the shape, never "where". Your hand is drawn finger by finger (green right, amber change),
+   * the outline fades as you match, and the step pane names the one thing to fix.
+   */
   private updateGhost(dt: number): void {
     const target = this.ghostTarget();
-    this.calibrating = !!target && !this.cal;
+    this.calibrating = false;
     const on = !!target;
-    this.ghost.show(on);
+    const m = this.mine;
+    const f = this.features;
+    this.ghostView.show(on);
+    this.myHand.show(on && !!m);
     if (!on) {
       this.ghostInfo = null;
       return;
     }
-    const m = this.mine;
-    const f = this.features;
+    const pose = ghostPose(target);
+    const l = letterOf(target);
+    const checks: PartCheck[] = f ? (l ? checkLetter(f, l).checks : shapeChecks(f, target)) : [];
+    // Per finger: thumb, index, middle, ring, little. Pair checks (cross / together / spread) count for index + middle.
+    const fingerOk: (boolean | null)[] = [null, null, null, null, null];
+    const PART_FINGER: Record<string, number[]> = { Thumb: [0], Index: [1], Middle: [2], Ring: [3], Little: [4], Cross: [1, 2], Together: [1, 2], Spread: [1, 2] };
+    for (const c of checks) for (const i of PART_FINGER[c.part] || []) fingerOk[i] = fingerOk[i] === false ? false : c.ok;
+    const okCount = checks.filter((c) => c.ok).length;
+    const match = checks.length ? okCount / checks.length : 0;
+    const fix = (checks.find((c) => !c.ok) || { fix: "" }).fix;
 
-    // Calibration: an open hand held still for a moment sets where and how far you sign.
-    if (this.calibrating) {
-      const open = !!f && (["index", "middle", "ring", "pinky"] as const).every((k) => f.state[k] === "extended");
-      if (m && open) {
-        const w = m[J.wrist];
-        const palm = Math.hypot(m[J.index].x - m[J.pinky].x, m[J.index].y - m[J.pinky].y);
-        const moved = this.calPrev ? Math.hypot(w.x - this.calPrev.x, w.y - this.calPrev.y) : 0;
-        this.calPrev = { x: w.x, y: w.y };
-        this.calHold = moved < Math.max(0.12, palm * 0.08) ? this.calHold + dt : Math.max(0, this.calHold - dt * 2);
-        if (this.calHold >= CAL_HOLD_S) {
-          this.cal = { d0: this.handDist, x: w.x, y: w.y, s: Math.max(1.2, palm) };
-          this.calibrating = false;
-          this.saveCalibration();
-          this.play(SFX.word_confirmed);
-          print(`[SignCheck] hand calibrated: ${this.handDist.toFixed(0)} cm from the camera, palm ${palm.toFixed(2)} units at (${w.x.toFixed(1)}, ${w.y.toFixed(1)})`);
-        }
-      } else this.calHold = Math.max(0, this.calHold - dt);
-    }
-
-    const where = this.cal || { d0: 0, ...GHOST_DEFAULT };
-    const letter = this.calibrating ? "" : target;
-    const pose = ghostPose(letter);
-    const pts = placePose(pose.pts, { x: where.x, y: where.y }, where.s, this.mirrorHand, pose.turn);
-
-    // Each fingertip ring: lit when the checker says that part is right.
-    const tipOk: (boolean | null)[] = [null, null, null, null, null];
-    if (f) {
-      if (this.calibrating) (["index", "middle", "ring", "pinky"] as const).forEach((k, i) => (tipOk[i + 1] = f.state[k] === "extended"));
-      else {
-        const l = letterOf(letter);
-        if (l) {
-          const r = checkLetter(f, l);
-          TIP_PARTS.forEach((part, i) => {
-            const c = r.checks.find((x) => x.part === part);
-            tipOk[i] = c ? c.ok : null;
-          });
-        }
-      }
-    }
-    this.ghost.setGhost(pts, tipOk, Math.max(0.08, where.s * 0.05));
-    this.ghost.setMine(m, tipOk);
-
-    // Where to move: toward the outline, and closer / back to your calibrated distance (shown in the step pane).
-    const moves: string[] = [];
-    if (m && !this.calibrating) {
-      const w = m[J.wrist];
-      const dx = (w.x - where.x) / where.s,
-        dy = (w.y - where.y) / where.s;
-      if (dx < -0.6) moves.push("right →");
-      else if (dx > 0.6) moves.push("← left");
-      if (dy < -0.6) moves.push("up ↑");
-      else if (dy > 0.6) moves.push("down ↓");
-      const ratio = this.cal && this.cal.d0 > 0 ? this.handDist / this.cal.d0 : 1;
-      if (ratio > 1.18) moves.push("closer");
-      else if (ratio < 0.85) moves.push("back");
-    }
-    this.ghostInfo = {
-      calibrating: this.calibrating,
-      calPct: Math.round((100 * this.calHold) / CAL_HOLD_S),
-      hand: !!m,
-      moves,
-      allOk: tipOk.every((x) => x !== false),
-    };
+    const pts = m ? anchorPose(pose.pts, m, this.mirrorHand) : placePose(pose.pts, { x: GHOST_DEFAULT.x, y: GHOST_DEFAULT.y }, GHOST_DEFAULT.s, false, pose.turn);
+    const palm = m ? Math.hypot(m[J.index].x - m[J.pinky].x, m[J.index].y - m[J.pinky].y) : GHOST_DEFAULT.s;
+    // Fades as you get it right (you lead; it steps back), stronger while something is off.
+    const alpha = !m ? 0.6 : 0.55 - 0.35 * match;
+    this.ghostView.set(pts, Math.max(0.18, palm * 0.2), () => withAlpha(TEXT, alpha));
+    if (m)
+      this.myHand.set(m, Math.max(0.1, palm * 0.07), (fi) =>
+        fi < 0 ? withAlpha(TEXT, 0.7) : fingerOk[fi] === true ? MINT : fingerOk[fi] === false ? AMBER : withAlpha(TEXT, 0.85),
+      );
+    this.ghostInfo = { calibrating: false, calPct: 0, hand: !!m, moves: [], allOk: checks.length > 0 && okCount === checks.length, match, fix, checked: checks.length > 0 };
   }
 
   /** Signing right now: only the short voice commands count, so talk or room noise can't replace the sign. */
@@ -2213,23 +2264,11 @@ export class SignCheckController extends BaseScriptComponent {
     return this.heard ? this.heard.text : "";
   }
 
-  private onHeardBtn(c: vec2): "signit" | "again" | null {
-    if (!this.heard || !this.voice || !this.voice.obj.enabled) return null;
-    const y = this.voiceY + this.heardBtnY;
-    if (Math.abs(c.y - y) > HEARD_BTN_H / 2 + HOVER_PAD) return null;
-    for (const b of this.heardBtns) if (Math.abs(c.x - b.x) <= b.w / 2 + HOVER_PAD) return b.key;
-    return null;
-  }
-
-  /** Test hook / control: open or close the instruction pane. */
+  /** Test hook / control: open or close the help pane (More ⋯ → Show help). */
   expandPanel(open: boolean): void {
     this.detailsOpen = open;
-    print(`[SignCheck] instructions ${open ? "expanded" : "collapsed"}`);
+    print(`[SignCheck] help ${open ? "shown" : "hidden"}`);
     this.render();
-  }
-
-  private onExpand(c: vec2): boolean {
-    return !!this.expandBtn && this.expandBtn.obj.enabled && Math.abs(c.x) <= EXP_W / 2 + HOVER_PAD && Math.abs(c.y - this.expandY) <= EXP_H / 2 + HOVER_PAD;
   }
 
   /** Header + rows (two columns) of the bottom panel. */
@@ -2297,7 +2336,7 @@ export class SignCheckController extends BaseScriptComponent {
           [
             { icon: "Aa", title: "Hold it steady", text: "A letter counts once it is held for a moment." },
             { icon: "?", title: "No guessing", text: "Unsure? It shows ? and asks again." },
-            { icon: "✓", title: "Confirm", text: "Pinch Options, then pinch Confirm." },
+            { icon: "✓", title: "Confirm", text: "Point at Confirm below and hold." },
           ],
           `Readable now: ${SUPPORTED_HANDSHAPES.join(" ")}`,
         );
@@ -2306,7 +2345,7 @@ export class SignCheckController extends BaseScriptComponent {
           "Closer",
           "Real-time ASL help, for closer conversations.",
           [
-            { icon: "“ ”", title: "Speak", text: "Say it, or pick a phrase in Options." },
+            { icon: "“ ”", title: "Speak", text: "Say it, or pick a phrase under More ⋯." },
             { icon: "Aa", title: "Sign", text: "This panel shows how: a whole sign, or one letter at a time." },
             { icon: "✓", title: "Confirm", text: "Their fingerspelling pops up above this panel. Check every word." },
           ],
@@ -2324,7 +2363,7 @@ export class SignCheckController extends BaseScriptComponent {
     if (g && g.sign && g.done) {
       return this.panel(
         `✓ You signed ${g.sign.english}`,
-        "Say something else, or hand over: say \"finish\" or Options → Their turn.",
+        "Say something else, or hand over: say \"finish\" or hold Their turn.",
         [],
         "Their turn: they sign, their letters pop up here.",
       );
@@ -2333,20 +2372,20 @@ export class SignCheckController extends BaseScriptComponent {
       const sg = g.sign;
       const rows: Row[] = sg.params.map((p, i) => ({ icon: p.title.charAt(0), title: p.title, text: p.text, pic: i === 0 ? sg.pic : "" }));
       const foot = g.word
-        ? `Then spell ${g.word} below, letter by letter: say "next" or Options → Next`
-        : `Signed it? Say "next" or Options → Done signing`;
+        ? `Then spell ${g.word} below, letter by letter: say "next" or hold Next`
+        : `Signed it? Say "next" or hold Done signing`;
       return this.panel(`Sign: ${sg.english}`, `${sg.gloss} · one whole sign`, rows, foot, this.snap.stale ? "OUT OF DATE (connection lost)" : sg.badge);
     }
     if (c && c.kind === "ambiguous") return this.panel("Which did you mean?", c.options.map((o) => capFirst(o.english)).join("  ·  "), [], "Say it again, or choose a phrase.");
     if (c && c.kind === "unmatched") {
       const sub = c.candidates.length
-        ? `No whole sign in the bank: fingerspell it. Options → Fingerspell ${c.candidates.map((w) => w.toUpperCase()).join(" / ")}.`
+        ? `No whole sign in the bank: fingerspell it. hold Fingerspell ${c.candidates.map((w) => w.toUpperCase()).join(" / ")}.`
         : "Choose a phrase, or say it another way.";
       return this.panel(`No sign for "${c.text}" yet`, sub, [], "Only reviewed-draft signs are shown.");
     }
     return this.panel(
       "What do you want to say?",
-      this.speech === "listening" ? "Just say it, or pick a phrase in Options." : "Pick a phrase in Options.",
+      this.speech === "listening" ? "Just say it, or pick a phrase under More ⋯." : "Pick a phrase under More ⋯.",
       [
         { icon: "“ ”", title: "Whole words", text: "Words with a sign show as one sign, with its parts." },
         { icon: "Aa", title: "Names", text: "Names are fingerspelled, one letter at a time." },
@@ -2384,7 +2423,7 @@ export class SignCheckController extends BaseScriptComponent {
     if (s.done) {
       this.put(this.bigLetter, "✓", MINT);
       this.put(this.howText, `You spelled ${s.word}!`);
-      this.put(this.tipText, free ? "Well done. Next word, or Again (in Options)." : "Well done. Their turn next? (Options)", MINT);
+      this.put(this.tipText, free ? "Well done. Next word, or Again (under More ⋯)." : "Well done. Their turn next? Hold Their turn.", MINT);
       for (const c of this.checkTexts) this.put(c, "");
       this.holdBarObj.enabled = false;
     } else {
@@ -2398,7 +2437,7 @@ export class SignCheckController extends BaseScriptComponent {
         if (!c || !s.handSeen) this.put(t, c ? `${c.part} ·` : "", FAINT);
         else this.put(t, `${c.part} ${c.ok ? "✓" : "✗"}`, c.ok ? MINT : RED);
       }
-      const tip = /^No checker/.test(s.tip) ? `No checker for ${s.target} yet: Options → Skip letter` : s.tip;
+      const tip = /^No checker/.test(s.tip) ? `No checker for ${s.target} yet: hold Skip letter` : s.tip;
       this.put(this.tipText, this.celebrate > 0 ? "✓ Nice!" : tip, this.celebrate > 0 || (s.result && s.result.ok) ? MINT : AMBER);
       this.holdBarObj.enabled = s.hold > 0;
       const w = Math.max(0.3, 3.0 * s.hold);
@@ -2424,17 +2463,23 @@ export class SignCheckController extends BaseScriptComponent {
   /** Top corners: status and conversation on the left, what to do now on the right. */
   private renderStatus(screen: Screen): void {
     const s = this.snap;
-    let status: string, warn = false;
-    if (screen === "practice") status = "PRACTICE · checks your own hand · nothing recorded";
-    else if (s.phase === "active") {
-      status = `${s.turn === "wearer" ? "YOUR TURN" : "THEIR TURN"} · camera ${s.capture.camera ? "reading hands" : "off"} · speech ${this.speechLabel()} · nothing saved`;
-      if (s.turn === "wearer" && this.speech === "unavailable") {
-        status = `YOUR TURN · speech unavailable: ${this.speechWhy || "not started"} · pick a phrase in Options`;
-        warn = true;
-      }
-    } else if (s.phase === "paused") status = "PAUSED · camera off · speech off · nothing saved";
-    else status = "ASL only · nothing recorded";
-    this.put(this.statusText, status, warn ? AMBER : SOFT);
+    // The chip: whose turn it is, big; what is on, small.
+    let title = "CLOSER",
+      sub = "ASL · nothing recorded",
+      col = TEXT,
+      warn = false;
+    if (screen === "practice") (title = "PRACTICE"), (sub = "Checks your own hand · nothing recorded"), (col = MINT);
+    else if (screen === "consent") (title = "BEFORE WE START"), (sub = "Nothing is on yet");
+    else if (s.phase === "active" && s.turn === "wearer") {
+      title = "YOUR TURN";
+      col = MINT;
+      sub = `Mic ${this.speechLabel()} · camera off · nothing saved`;
+      if (this.speech === "unavailable") (sub = `Speech unavailable: ${this.speechWhy || "not started"}`), (warn = true);
+    } else if (s.phase === "active") (title = "THEIR TURN"), (col = AMBER), (sub = `Camera ${s.capture.camera ? "reading their hand" : "off"} · mic off · nothing saved`);
+    else if (s.phase === "paused") (title = "PAUSED"), (sub = "Camera off · mic off · nothing saved");
+    else if (s.phase === "stopped") (title = "STOPPED"), (sub = "Everything cleared");
+    this.put(this.chipTitle, title, col);
+    this.put(this.statusText, sub, warn ? AMBER : SOFT);
 
     const session = screen === "you" || screen === "them";
     this.show(this.threadText.getSceneObject(), session && s.thread.length > 0);
@@ -2448,10 +2493,10 @@ export class SignCheckController extends BaseScriptComponent {
       const n = this.noticeFor(screen);
       notice = n.text;
       nwarn = n.warn;
-    } else if (screen === "idle") notice = "Pinch Options to start";
-    else if (screen === "consent") notice = "Tell your partner what Closer does, then choose I agree in Options";
-    else if (screen === "paused") notice = "Options → Resume";
-    else if (screen === "stopped") notice = "Options → Start again";
+    } else if (screen === "idle") notice = "Point at Start and hold";
+    else if (screen === "consent") notice = "Tell your partner what Closer does, then hold I agree below";
+    else if (screen === "paused") notice = "Hold Resume below";
+    else if (screen === "stopped") notice = "Hold Start again below";
     this.put(this.noticeText, notice, nwarn ? AMBER : TEXT);
   }
 
@@ -2525,28 +2570,6 @@ export class SignCheckController extends BaseScriptComponent {
     }
   }
 
-  /** Options button (highlight on point, flash on pinch) and the open ring. */
-  private renderMenu(dt: number): void {
-    this.show(this.knobHint, !this.menuOpen);
-    this.put(this.knobIcon, this.menuOpen ? "✕" : "•••");
-    this.put(this.knobLabel, this.menuOpen ? "Close" : this.hover === "knob" ? "Pinch to open" : "Options");
-    this.knobFlash = Math.max(0, this.knobFlash - dt);
-    if (this.knobFlash > 0) this.knobInner.setGlow(withAlpha(MINT, 0.5));
-    else if (this.hover === "knob") this.knobInner.setGlow(withAlpha(MINT, 0.25));
-    else this.knobInner.setGlow(null);
-    if (this.expandBtn) this.expandBtn.setGlow(this.hover === "expand" ? withAlpha(MINT, 0.3) : null);
-    if (!this.menuOpen) return;
-    this.bubbles.forEach((b, i) => {
-      if (!b.opt) return;
-      this.put(b.icon, this.iconOf(b.opt));
-      this.put(b.label, this.textOf(b.opt));
-      const on = this.hover === i;
-      b.g.setGlow(on ? withAlpha(MINT, 0.35) : null);
-      const sc = on ? 1.12 : 1;
-      b.g.obj.getTransform().setLocalScale(new vec3(sc, sc, sc));
-    });
-  }
-
   private speechLabel(): string {
     if (this.snap.turn !== "wearer") return "off on their turn";
     if (this.speech === "listening") return this.useLaptopSpeech ? "listening (laptop)" : "listening";
@@ -2560,9 +2583,9 @@ export class SignCheckController extends BaseScriptComponent {
     if (screen === "you") {
       const last = s.thread.length ? s.thread[s.thread.length - 1] : null;
       if (last && last.who === "partner") return { text: "Confirmed. Sign it back, or say something.", warn: false };
-      if (s.card) return { text: "Sign it, then Options → Their turn", warn: false };
+      if (s.card) return { text: "Sign it, then hold Their turn (or say \"finish\")", warn: false };
       if (this.speech === "listening") return { text: "Say it, or choose a phrase", warn: false };
-      return { text: "Pick a phrase in Options", warn: false };
+      return { text: "Say it, or pick a phrase under More ⋯", warn: false };
     }
     switch (s.spell.state) {
       case "no_hand":
