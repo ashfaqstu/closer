@@ -8,8 +8,8 @@
     - !<own> 74b42714-f476-4870-a5ff-aff8e8b1124c
     - !<own> 3c45dd59-fa70-4279-a4b4-1fe1db4a3e19
     - !<own> 67d67ea6-5ab3-413d-b714-30523a087025
-    - !<own> 5606148c-8db1-44e2-80a8-8b2e294077e7
     - !<own> 2a9905a8-dedb-48fe-93c9-501dc3a25a3f
+    - !<own> 371aca8f-56d3-48a6-9c40-e464e333664d
   layers: !<Layers/267ee9a7-aff2-4f9d-9a49-f71214747d03>
     userLayers:
       - id: 1
@@ -842,6 +842,21 @@
     - !<own> cec12eef-3a06-4b4a-b0ba-3de212ca34dc
   Components:
     []
+- !<SceneObject/371aca8f-56d3-48a6-9c40-e464e333664d>
+  PrefabRemaps:
+    []
+  Name: LEAF Plugin Bridge
+  Enabled: true
+  Layers: 1
+  LocalTransform: !<TransformEntity>
+    Position: {x: 0.000000, y: 0.000000, z: 0.000000}
+    Rotation: {x: 0.000000, y: 0.000000, z: 0.000000}
+    Scale: {x: 1.000000, y: 1.000000, z: 1.000000}
+    HasSegmentScaleCompensation: false
+  Children:
+    []
+  Components:
+    - !<own> 565b8194-f658-4288-be1f-29a08a1879e1
 - !<SceneObject/38562bff-09c5-4232-bff1-7ea62a1e7ec5>
   PrefabRemaps:
     []
@@ -918,22 +933,6 @@
   Components:
     - !<own> df2a4704-2634-43d8-ab14-aa2533460dbc
     - !<own> d351d754-2353-4f11-8060-cdfa515f465d
-- !<ScriptComponent/3c54693a-3229-44d9-bb08-0a3cc6a6aa83>
-  PrefabRemaps:
-    []
-  Name: MessagingBridge
-  Enabled: true
-  ScriptAsset: !<reference> 9aa407db-2872-4afc-a162-cf7faf2a0f29
-  ScriptInputsDefault:
-    {}
-  ScriptTypesDefault:
-    {}
-  ScriptInputs:
-    "":
-      {}
-  ScriptTypes:
-    "":
-      {}
 - !<SceneObject/3de2c7ea-1525-465a-9056-68565a4014a7>
   PrefabRemaps:
     []
@@ -1153,21 +1152,22 @@
     - !<own> 46b79537-a269-46f1-9483-500d7a4170d6
   Components:
     []
-- !<SceneObject/5606148c-8db1-44e2-80a8-8b2e294077e7>
+- !<ScriptComponent/565b8194-f658-4288-be1f-29a08a1879e1>
   PrefabRemaps:
     []
-  Name: LEAF Plugin Bridge
+  Name: MessagingBridge
   Enabled: true
-  Layers: 1
-  LocalTransform: !<TransformEntity>
-    Position: {x: 0.000000, y: 0.000000, z: 0.000000}
-    Rotation: {x: 0.000000, y: 0.000000, z: 0.000000}
-    Scale: {x: 1.000000, y: 1.000000, z: 1.000000}
-    HasSegmentScaleCompensation: false
-  Children:
-    []
-  Components:
-    - !<own> 3c54693a-3229-44d9-bb08-0a3cc6a6aa83
+  ScriptAsset: !<reference> 9aa407db-2872-4afc-a162-cf7faf2a0f29
+  ScriptInputsDefault:
+    {}
+  ScriptTypesDefault:
+    {}
+  ScriptInputs:
+    "":
+      {}
+  ScriptTypes:
+    "":
+      {}
 - !<SceneObject/58ef319f-850e-40dd-8295-e6dc36ab4854>
   PrefabRemaps:
     []

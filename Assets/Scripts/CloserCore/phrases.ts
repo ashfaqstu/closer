@@ -259,5 +259,16 @@ export function fingerspellCandidates(raw: string): string[] {
       rest.push(w.toLowerCase());
     }
   }
-  return caps.concat(rest).slice(0, 3);
+  // Then any other word (speech often comes back all lowercase, and short words count too).
+  const other: string[] = [];
+  for (const w of words) {
+    const l = w.toLowerCase();
+    if (STOP_WORDS.indexOf(l) !== -1 || rest.indexOf(l) !== -1 || other.indexOf(l) !== -1) continue;
+    if (caps.some((c) => c.toLowerCase() === l)) continue;
+    other.push(l);
+  }
+  return caps.concat(rest, other).slice(0, 3);
 }
+
+/** Little words nobody needs fingerspelled. */
+const STOP_WORDS = ['a', 'an', 'the', 'is', 'am', 'are', 'i', 'my', 'me', 'to', 'of', 'and', 'it', 'in', 'on', 'you', 'we', 'he', 'she', 'do', 'be', 'so'];

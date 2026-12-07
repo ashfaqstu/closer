@@ -184,7 +184,7 @@ describe('letters', () => {
   });
 
   it('returns nothing for an unsupported letter', () => {
-    const r = checkLetter(handFeatures(hand(SHAPES.A)), 'Q');
+    const r = checkLetter(handFeatures(hand(SHAPES.A)), '?');
     expect(r.ok).toBe(false);
     expect(r.checks).toEqual([]);
   });
@@ -274,13 +274,12 @@ describe('sign coach', () => {
     expect(c.update(null, 0).tip).toBe('Hold your hand up in front of you');
   });
 
-  it('lets the user skip a letter it cannot check', () => {
+  it('lets the user skip a letter', () => {
     const c = new SignCoach();
     let s = c.start('MAQ');
     s = c.skip();
     s = c.skip();
     expect(s.target).toBe('Q');
-    expect(c.update(f('A'), 16).tip).toMatch(/No checker for Q/);
     expect(c.skip().done).toBe(true);
   });
 });
@@ -332,3 +331,30 @@ describe('live letters', () => {
     expect(LIVE_LETTERS.split('').sort().join('')).toBe([...SUPPORTED_HANDSHAPES].sort().join(''));
   });
 });
+
+describe('all 26 letters', () => {
+  it('every letter A-Z has a coach rule, a how-to line and checks', async () => {
+    const { COACH_LETTERS, HANDSHAPE_RULES, motionOf } = await import('../src/handshape');
+    expect(COACH_LETTERS.join('')).toBe('ABCDEFGHIJKLMNOPQRSTUVWXYZ');
+    for (const l of COACH_LETTERS) {
+      expect(howToSign(l).length).toBeGreaterThan(10);
+      expect(HANDSHAPE_RULES[l]).toBeTruthy();
+    }
+    expect(motionOf('J')).toMatch(/J/);
+    expect(motionOf('Z')).toMatch(/Z/);
+    expect(motionOf('A')).toBe('');
+  });
+
+  it('the coach walks through any word without getting stuck on "no checker"', () => {
+    const c = new SignCoach();
+    const s = c.start('quiz');
+    expect(s.word).toBe('QUIZ');
+    expect(s.tip).not.toMatch(/No checker/);
+    expect(s.how.length).toBeGreaterThan(10);
+  });
+
+  it('partner reading still uses only the readable letters', () => {
+    expect(SUPPORTED_HANDSHAPES.join('')).toBe('ABFILMRUVWY');
+  });
+});
+

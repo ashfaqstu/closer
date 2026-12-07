@@ -50,6 +50,8 @@ Sign-language AR projects already exist, and many claim full translation ([compe
 
 ## Status (7 Dec 2026)
 
+> **Working on the code?** Read [HANDOVER.md](HANDOVER.md): setup, code map and the remaining work list.
+
 Two builds of the same tested core:
 
 | Build | Where it runs | Partner letters | Speech | Tests |

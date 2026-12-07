@@ -10,9 +10,12 @@
  * rotation, and from the signer's own point of view (back of the hand).
  * Pure math, no Lens globals: runs in the Lens and in tests unchanged.
  *
- * Coverage: the letters needed for the introduction demo (R-A-F-I, M-A-Y-A)
- * plus a few easy neighbours (B, L, U/H, V, W). Rules are drafts and need
- * review by a fluent signer, like the phrase cards.
+ * Coverage: all 26 letters for coaching your own fingerspelling (any word).
+ * Reading someone else's letters uses only READABLE letters (A B F I L M R U V W Y),
+ * whose shapes the webcam tells apart; the rest look alike to it (E/S/T/N,
+ * D/G/Z, K/P/V, H/U) or need motion (J, Z), so they are coached but never read
+ * from a partner. Rules are drafts and need review by a fluent signer, like the
+ * phrase cards.
  */
 
 export interface P3 {
@@ -170,7 +173,7 @@ const FINGER_WORD: Record<FingerName, string> = {
 const PART: Record<FingerName, string> = { index: 'Index', middle: 'Middle', ring: 'Ring', pinky: 'Little' };
 
 type Want = 'up' | 'down' | 'any' | 'notUp';
-type ThumbWant = 'out' | 'side' | 'across' | 'under' | 'touchIndex' | 'notOut' | 'any';
+type ThumbWant = 'out' | 'side' | 'across' | 'between' | 'under' | 'touchIndex' | 'apart' | 'notOut' | 'any';
 type Pair = 'crossed' | 'together' | 'spread' | 'any';
 
 interface Rule {
@@ -179,6 +182,8 @@ interface Rule {
   pair: Pair;
   /** How to make the shape, in one line. */
   how: string;
+  /** Drawn in the air after the shape (J, Z): only the shape is checked. */
+  motion?: string;
 }
 
 const R = (index: Want, middle: Want, ring: Want, pinky: Want, thumb: ThumbWant, pair: Pair, how: string): Rule => ({
@@ -200,9 +205,32 @@ export const HANDSHAPE_RULES: Record<string, Rule> = {
   V: R('up', 'up', 'down', 'down', 'notOut', 'spread', 'Index and middle fingers up in a V.'),
   W: R('up', 'up', 'up', 'down', 'notOut', 'any', 'Index, middle and ring fingers up and spread. Thumb holds your little finger.'),
   Y: R('down', 'down', 'down', 'up', 'out', 'any', 'Thumb and little finger out, the other three folded.'),
+  // Coached only (see the note at the top): the webcam can't tell these from their look-alikes.
+  C: R('notUp', 'notUp', 'notUp', 'notUp', 'apart', 'any', 'Curve all your fingers and your thumb into a C, like holding a cup.'),
+  D: R('up', 'notUp', 'notUp', 'notUp', 'notOut', 'any', 'Index finger up. The other fingers curve to touch your thumb tip.'),
+  E: R('down', 'down', 'down', 'down', 'across', 'any', 'Bend your fingertips down onto your thumb, tucked across your palm.'),
+  G: R('up', 'down', 'down', 'down', 'notOut', 'any', 'Index finger and thumb point sideways, parallel, like a small gap. Others folded.'),
+  H: R('up', 'up', 'down', 'down', 'notOut', 'together', 'Index and middle fingers together, pointing sideways.'),
+  J: { ...R('down', 'down', 'down', 'up', 'notOut', 'any', 'Make an I (little finger up), then draw a J in the air with it.'), motion: 'Draw a J' },
+  K: R('up', 'up', 'down', 'down', 'notOut', 'spread', 'Index up, middle finger out at an angle, thumb tip up between them.'),
+  N: R('down', 'down', 'down', 'down', 'between', 'any', 'Fold your fingers over your thumb. Thumb tip between middle and ring fingers.'),
+  O: R('notUp', 'notUp', 'notUp', 'notUp', 'touchIndex', 'any', 'Curve all fingertips to meet your thumb tip: an O.'),
+  P: R('up', 'up', 'down', 'down', 'notOut', 'spread', 'Make a K and point it down: index forward, middle finger down.'),
+  Q: R('up', 'down', 'down', 'down', 'notOut', 'any', 'Make a G and point it down: index and thumb toward the floor.'),
+  S: R('down', 'down', 'down', 'down', 'between', 'any', 'Make a fist. Thumb across the front of your fingers.'),
+  T: R('down', 'down', 'down', 'down', 'side', 'any', 'Make a fist. Thumb tip tucked between your index and middle fingers.'),
+  X: R('notUp', 'down', 'down', 'down', 'across', 'any', 'Make a fist and raise your index finger, bent like a hook.'),
+  Z: { ...R('up', 'down', 'down', 'down', 'notOut', 'any', 'Index finger up, then draw a Z in the air with it.'), motion: 'Draw a Z' },
 };
 
-export const SUPPORTED_HANDSHAPES = Object.keys(HANDSHAPE_RULES);
+/** Letters read from a partner (distinct to the webcam). Every A–Z letter can be coached. */
+export const SUPPORTED_HANDSHAPES = ['A', 'B', 'F', 'I', 'L', 'M', 'R', 'U', 'V', 'W', 'Y'];
+export const COACH_LETTERS = Object.keys(HANDSHAPE_RULES).sort();
+
+/** The motion to add after the shape (J, Z), or "". */
+export function motionOf(letter: string): string {
+  return HANDSHAPE_RULES[letter.toUpperCase()]?.motion ?? '';
+}
 
 /** One-line instruction for a letter, or "" if unsupported. */
 export function howToSign(letter: string): string {
@@ -229,6 +257,8 @@ export function checkLetter(f: HandFeatures, letter: string, t = HANDSHAPE_TUNIN
     across: { part: 'Thumb', ok: th.across, fix: 'Fold your thumb across your palm' },
     under: { part: 'Thumb', ok: th.under, fix: 'Tuck your thumb under your fingers, toward your little finger' },
     touchIndex: { part: 'Thumb', ok: th.touchIndex, fix: 'Touch your thumb tip to your index fingertip' },
+    between: { part: 'Thumb', ok: th.across && !th.under, fix: 'Thumb across your fingers, not out to the side' },
+    apart: { part: 'Thumb', ok: !th.touchIndex && f.pinchGap >= 0.5, fix: 'Open a gap between your thumb and fingers' },
     notOut: { part: 'Thumb', ok: !th.out, fix: 'Bring your thumb in, over your folded fingers' },
   };
   if (rule.thumb !== 'any') checks.push(thumbCheck[rule.thumb]);

@@ -3,66 +3,84 @@
  * (a phone on the forehead streamed into Lens Studio as a webcam; later the
  * Specs cameras).
  *
- *   Start → consent → YOUR TURN: pick a phrase → reviewed-draft sign card
- *                     (names come with fingerspelling pictures; "Practise" checks
- *                     your own hand letter by letter)
- *                   → THEIR TURN: the partner fingerspells toward the camera →
- *                     live letters go through the no-guess LetterBuffer →
- *                     ⌫ / space / clear / ✓ confirm
- *                   → "Sign it back": the checker coaches you through their name
- *                   → Pause / Stop & clear at any time.
+ * Screen layout (frosted glass, mint accent; the middle stays clear):
+ *
+ *   LEFT panel: how to sign it        TOP pill: what YOU are saying + status
+ *    · a whole-word sign (phrase      OPTIONS button (right): point at it to
+ *      bank), handshape picture         highlight, pinch to open a ring of
+ *    · or one letter at a time          options around it; pinch one to run it
+ *      with picture + checker         BOTTOM pill: what THEY are saying
+ *
+ * Flow: Start → consent → YOUR TURN (say it or pick a phrase → sign guide)
+ *       → THEIR TURN (live letters through the no-guess LetterBuffer, confirm)
+ *       → "Sign it back" → Pause / Stop & clear at any time.
+ *
+ * Controls: a ring follows the index fingertip. Pointing only highlights;
+ * only a pinch presses.
  *
  * All decisions come from the tested core: Conversation (session, consent,
  * turns, letters, thread), LiveLetterFeed (hand features → observations),
- * SignCoach (practice). This component reads the hand and draws.
+ * SignCoach (letter checker). This component reads the hand and draws.
  *
- * Controls: a ring follows the pinch point. Buttons sit along the top of the
- * view (a forehead camera loses the hand near the bottom). Pinch on a button,
- * or hold the ring on it for a second, to press it.
- *
- * Speech: on your turn the AsrModule listens to the wearer (the core turns the
- * mic on and off). Partial text shows as you speak; the final text picks a card.
- * ASR needs internet and, in Lens Studio, sign-in. When it can't run, the HUD
- * says so and the phrase buttons do the same job.
+ * Speech: on your turn either the laptop's offline recognizer (useLaptopSpeech,
+ * tools/local-speech) or Snap's AsrModule (needs internet and Lens Studio
+ * sign-in) listens to the wearer. When neither runs, the HUD says so and the
+ * phrases in Options do the same job.
  */
 
 import {
   CoachState,
   FINGER_NAMES,
-  HANDSHAPE_TUNING,
   HandFeatures,
   handFeatures,
   HandJoints,
   P3,
-  PinchDetector,
   recognizeLetter,
   SignCoach,
   SUPPORTED_HANDSHAPES,
+  checkLetter,
 } from "../CloserCore/handshape";
-import { Conversation, Snapshot } from "../CloserCore/conversation";
+import { CardView, Conversation, Snapshot } from "../CloserCore/conversation";
 import { PHRASE_BANK } from "../CloserCore/data/phraseBank";
-import { canCheckWord, LIVE_LETTERS, LiveLetterFeed } from "../CloserCore/liveLetters";
+import { LIVE_LETTERS, LiveLetterFeed } from "../CloserCore/liveLetters";
 import { Earcon, Effect } from "../CloserCore/types";
 import { RoundedRectangle } from "UIKit.lspkg/Scripts/Visuals/RoundedRectangle/RoundedRectangle";
-import { additive, child, label, setLocal, setTextScale, withAlpha, MINT, AMBER, TEXT } from "../Closer/Look";
+import { additive, child, label, LabelOpts, setLocal, setTextScale, withAlpha, MINT, AMBER, TEXT } from "../Closer/Look";
 import { glass, Glass } from "./Glass";
+import { GhostHandView, ghostPose, placePose, J, TIPS, TIP_PARTS, V2 } from "./GhostHand";
 
 /** DEV ONLY: start on one screen for layout checks ("" in every commit). */
 const DEV_SHOW: string = "";
 const PRACTICE_WORDS = ["RAFI", "MAYA"];
 /** Line-art reference for each letter (front view, as the other person sees your hand). */
+// requireAsset needs literal paths (resolved when the Lens is built).
 const HAND_TEX: Record<string, Texture> = {
   A: requireAsset("../../SignCheck/Handshapes/Hand_A_247x256.png") as Texture,
   B: requireAsset("../../SignCheck/Handshapes/Hand_B_247x256.png") as Texture,
+  C: requireAsset("../../SignCheck/Handshapes/Hand_C_247x256.png") as Texture,
+  D: requireAsset("../../SignCheck/Handshapes/Hand_D_247x256.png") as Texture,
+  E: requireAsset("../../SignCheck/Handshapes/Hand_E_247x256.png") as Texture,
   F: requireAsset("../../SignCheck/Handshapes/Hand_F_247x256.png") as Texture,
+  G: requireAsset("../../SignCheck/Handshapes/Hand_G_247x256.png") as Texture,
+  H: requireAsset("../../SignCheck/Handshapes/Hand_H_247x256.png") as Texture,
   I: requireAsset("../../SignCheck/Handshapes/Hand_I_247x256.png") as Texture,
+  J: requireAsset("../../SignCheck/Handshapes/Hand_J_247x256.png") as Texture,
+  K: requireAsset("../../SignCheck/Handshapes/Hand_K_247x256.png") as Texture,
   L: requireAsset("../../SignCheck/Handshapes/Hand_L_247x256.png") as Texture,
   M: requireAsset("../../SignCheck/Handshapes/Hand_M_247x256.png") as Texture,
+  N: requireAsset("../../SignCheck/Handshapes/Hand_N_247x256.png") as Texture,
+  O: requireAsset("../../SignCheck/Handshapes/Hand_O_247x256.png") as Texture,
+  P: requireAsset("../../SignCheck/Handshapes/Hand_P_247x256.png") as Texture,
+  Q: requireAsset("../../SignCheck/Handshapes/Hand_Q_247x256.png") as Texture,
   R: requireAsset("../../SignCheck/Handshapes/Hand_R_247x256.png") as Texture,
+  S: requireAsset("../../SignCheck/Handshapes/Hand_S_247x256.png") as Texture,
+  T: requireAsset("../../SignCheck/Handshapes/Hand_T_247x256.png") as Texture,
   U: requireAsset("../../SignCheck/Handshapes/Hand_U_247x256.png") as Texture,
   V: requireAsset("../../SignCheck/Handshapes/Hand_V_247x256.png") as Texture,
   W: requireAsset("../../SignCheck/Handshapes/Hand_W_247x256.png") as Texture,
+  X: requireAsset("../../SignCheck/Handshapes/Hand_X_247x256.png") as Texture,
   Y: requireAsset("../../SignCheck/Handshapes/Hand_Y_247x256.png") as Texture,
+  Z: requireAsset("../../SignCheck/Handshapes/Hand_Z_247x256.png") as Texture,
 };
 /** Earcons made offline with build-sfx (Assets/GeneratedSFX). */
 const SFX: Partial<Record<Earcon, AudioTrackAsset>> = {
@@ -71,15 +89,43 @@ const SFX: Partial<Record<Earcon, AudioTrackAsset>> = {
   word_confirmed: requireAsset("../../GeneratedSFX/confirm_chime.wav") as AudioTrackAsset,
   card_ready: requireAsset("../../GeneratedSFX/card_whoosh.wav") as AudioTrackAsset,
 };
-/** Phrase buttons on your turn (the voice-free path). The third button changes with context. */
+/** Phrases on your turn (the voice-free path). */
 const QUICK: { name: string; text: string; id?: string; say?: string }[] = [
   { name: "SayHello", text: "Hello", id: "hello" },
   { name: "SayName", text: "My name is Rafi", say: "My name is Rafi" },
   { name: "SayThanks", text: "Thank you", id: "thank-you" },
 ];
+/** Glyph shown in the middle of the knob for each option. */
+const ICONS: Record<string, string> = {
+  CalibrateButton: "◎",
+  StartButton: "▶",
+  PractiseButton: "Aa",
+  TextSizeButton: "A",
+  AgreeButton: "✓",
+  DeclineButton: "✕",
+  SayHello: "“ ”",
+  SayName: "“ ”",
+  SayThanks: "“ ”",
+  ConfirmButton: "✓",
+  BackspaceButton: "«",
+  SpaceButton: "_",
+  ClearButton: "✕",
+  TurnButton: "⇄",
+  RepeatButton: "↺",
+  PinButton: "+",
+  PauseButton: "II",
+  StopButton: "■",
+  ResumeButton: "▶",
+  PausedStopButton: "■",
+  RestartButton: "▶",
+  StoppedPractiseButton: "Aa",
+  BackButton: "◀",
+  SkipButton: "»",
+  AgainButton: "↺",
+  WordButton: "»",
+};
 
 const SMOOTH = 0.45; // share of the new joint position used each frame
-const DESIGN_W = 24; // HUD is laid out 24 units wide, then scaled to fit the camera's view
 const JOINT_NAMES: Record<keyof HandJoints, string[]> = {
   wrist: ["wrist"],
   thumb: ["thumb-0", "thumb-1", "thumb-2", "thumb-3"],
@@ -89,31 +135,104 @@ const JOINT_NAMES: Record<keyof HandJoints, string[]> = {
   pinky: ["pinky-0", "pinky-1", "pinky-2", "pinky-3"],
 };
 const RED = new vec4(1, 0.45, 0.45, 1);
-const GREY = new vec4(0.75, 0.8, 0.85, 1);
-const DWELL_S = 1.1; // hold the ring on a button this long to press it
-const DWELL_GRACE_S = 0.25; // ring may slip off a button this long without losing the fill
-const HIT_PAD_X = 0.15, HIT_PAD_Y = 0.6; // easier hits than the drawn button
-const BH = 2.4; // button height
-const BIG_X = -5.0, HOLD_Y = -1.2, HOLD_W = 3.8; // practice: big letter and its hold bar, in coach-card units
+const SOFT = withAlpha(TEXT, 0.78); // secondary text
+const FAINT = withAlpha(TEXT, 0.5);
+/** Frosted glass, as in the design reference: light, translucent, bright rim. */
+const FROST = new vec4(0.62, 0.66, 0.72, 0.16); // light and see-through: the view stays visible
+
+// Layout, in HUD units. The view is at least 20 wide and 23 tall (Specs' display is
+// a little taller than wide): Options button top middle, instructions in a landscape
+// panel along the bottom, speech / letters popping up just above it.
+const MIN_HALF_W = 10;
+const MIN_HALF_H = 11.5;
+const EDGE = 0.6; // margin from the view's edge
+const PANEL_H = 9; // bottom panel
+const PANEL_MAX_W = 26;
+const POP_H = 2.6; // pop-up over the panel
+const POP_MAX_W = 18;
+const POP_S = 7; // a speech pop-up stays this long after it last changed
+const ROWS = 6; // panel rows, two columns
+const QUEUE_H = 4.6; // the step pane along the bottom: one step at a time
+const STEP_PIC_W = 3.0;
+const EXP_W = 7.2; // "show how" button above the queue: pinch to expand the instruction pane
+const EXP_H = 1.3;
+const VOICE_H = 3.2; // live caption + waveform on your turn
+const WAVE_BARS = 32;
+const WAVE_STEP_S = 1 / 14; // waveform scroll speed
+const VOICE_MAX_W = 14;
+const CAL_HOLD_S = 1.5; // hold an open hand still this long to calibrate
+const GHOST_DEFAULT = { x: 0, y: -3.4, s: 2.4 }; // before calibration
+/** Said on its own, these run a control instead of becoming a sign card. */
+const VOICE_TURN = ["finish", "finished", "im done", "i am done", "your turn", "over to you", "over", "their turn", "done talking"];
+const VOICE_NEXT = ["next", "next sign", "next letter", "done", "done signing", "skip", "skip letter"];
+/** Said while "Heard: …" is up: register it as what to sign, or drop it and listen again. */
+const VOICE_CONFIRM = ["sign it", "confirm", "yes sign it", "register", "register it"];
+const VOICE_REDO = ["say again", "cancel", "again", "no", "clear", "wrong"];
+const HEARD_BTN_H = 1.3;
+const HEARD_BTNS = [
+  { key: "signit" as const, name: "SignItButton", text: "✓ Sign it", x: -2.0, w: 5.2 },
+  { key: "again" as const, name: "AgainButton", text: "Say again", x: 2.9, w: 4.0 },
+];
+const R_OUT = 2.4; // options button: outer ring
+const R_IN = 1.75; // options button: inner disc
+const BUB_R = 1.1; // option bubble radius (the ring that opens around the button)
+const MAX_BUBBLES = 10;
 const MAX_TILES = 10;
-const NAME_SLOTS = 6;
-const NAME_ROW_Y = -2.95; // sign card: fingerspelling pictures row (card is 9 high)
+const WORD_SLOTS = 8;
+
+// Options button feel: point to highlight, pinch to press. Holding never presses.
+const HOVER_PAD = 0.45; // fingertip counts as on a target within its radius + this
+const PINCH_MEMORY_S = 0.6; // a pinch counts for what was under the fingertip this recently (closing the fingers moves it)
+const MENU_IDLE_S = 8; // the open ring closes after this long with no hand near it
 
 type Screen = "idle" | "consent" | "you" | "them" | "paused" | "stopped" | "practice";
 
-interface HudButton {
+interface KnobOption {
   name: string;
-  g: Glass;
-  text: Text;
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-  onPress: () => void;
-  flash: number;
-  fill: RoundedRectangle;
-  fillObj: SceneObject;
-  group: SceneObject;
+  text: string;
+  run: () => void;
+}
+
+/** A whole-word sign from the phrase bank. */
+interface SignStep {
+  english: string;
+  gloss: string;
+  badge: string;
+  params: { title: string; text: string }[];
+  /** Handshape letter named by the bank (e.g. "Flat hand (B)") when we have its picture. */
+  pic: string;
+}
+
+/** What the left panel is teaching: a whole sign, then (optionally) a word letter by letter. */
+interface Guide {
+  key: string;
+  sign: SignStep | null;
+  word: string;
+  onSign: boolean;
+  /** A sign-only guide (no letters after it) the wearer marked as signed. */
+  done?: boolean;
+}
+/** One step in the queue along the bottom: a whole sign, or one letter. */
+/** Lower-case words only, for matching spoken commands. */
+function norm(text: string): string {
+  return text.toLowerCase().replace(/[^a-z ]/g, "").replace(/\s+/g, " ").trim();
+}
+
+/** What the fingertip can be on. */
+type Hover = "knob" | "expand" | "signit" | "again" | number;
+
+interface QStep {
+  sign: boolean;
+  label: string;
+  pic: string;
+}
+
+/** One row of the left panel: icon tile, title, description. */
+interface Row {
+  icon: string;
+  title: string;
+  text: string;
+  pic?: string;
 }
 
 const capFirst = (s: string) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
@@ -143,6 +262,34 @@ export class SignCheckController extends BaseScriptComponent {
   @allowUndefined
   doneSound: AudioTrackAsset;
 
+  /** Nudge the Options button from its spot at the top middle (HUD units; the view is 20+ wide). */
+  @input
+  optionsOffsetX: number = 0;
+
+  @input
+  optionsOffsetY: number = 0;
+
+  /**
+   * Speech from the laptop's own offline recognizer (run tools/local-speech/start-local-speech.cmd)
+   * instead of Snap's ASR, which needs Lens Studio sign-in. Turn off once signed in.
+   */
+  @input
+  useLaptopSpeech: boolean = true;
+
+  /**
+   * Pinch = thumb tip to index tip closer than this × palm width (raw joints, no smoothing,
+   * so it fires on the frame the fingers close). Raise it if pinches are missed.
+   */
+  @input
+  pinchClose: number = 0.45;
+
+  /** The pinch lets go above this × palm width. */
+  @input
+  pinchOpen: number = 0.65;
+
+  @input
+  laptopSpeechUrl: string = "http://localhost:8765/speech";
+
   /** Latest state, for tests and logs. */
   static instance: SignCheckController | null = null;
   convo: Conversation;
@@ -151,11 +298,15 @@ export class SignCheckController extends BaseScriptComponent {
   features: HandFeatures | null = null;
   seen: string | null = null;
   screen: Screen = "idle";
+  guide: Guide | null = null;
   /** Speech: "off" | "starting" | "listening" | "unavailable". */
   speech = "off";
   private speechWhy = "";
   private asrModule: AsrModule | null = null;
   private asrWanted = false;
+  private internet: InternetModule | null = null;
+  private bridge = { inflight: false, last: 0, seq: -1, pseq: -1, fails: 0, blocked: "" };
+  private tickErrors: Record<string, number> = {};
   /** Feed live letters from hand tracking. Tests turn it off and feed observations themselves. */
   liveInput = true;
 
@@ -165,16 +316,28 @@ export class SignCheckController extends BaseScriptComponent {
   hand = "";
   private feed = new LiveLetterFeed();
   private coach = new SignCoach(600, 200);
-  /** Practice overlay: which word, and whether it came from the session (back returns there). */
+  /** Free practice from the start screen. */
   private practice: { word: string; free: boolean } | null = null;
   private freeWordIndex = 0;
-  // Any hand shape may pinch: a press only counts over a button.
-  private pinch = new PinchDetector(HANDSHAPE_TUNING, { anyShape: true });
-  private dwellBtn: HudButton | null = null;
-  private dwell = 0;
-  private dwellAway = 0;
-  /** Button already pressed by dwell; the ring must leave it before it can dwell again. */
-  private dwellLatched: HudButton | null = null;
+  /** "Sign it back": the partner's confirmed word, coached letter by letter. */
+  private echo: string | null = null;
+  private guideRun = 0;
+  private lastCardKey = "";
+  // Any hand shape may pinch: a pinch only selects while on the knob.
+  private pinchDown = false;
+  /** Latest raw (unsmoothed) thumb/index tips and knuckles, for a lag-free pinch. */
+  private raw: { thumb: P3; index: P3; i0: P3; p0: P3 } | null = null;
+  private pinchGapRaw = 1;
+  // Knob state.
+  private menus: Record<string, KnobOption[]> = {};
+  private menuOpen = false;
+  private menuScreen: Screen | "" = "";
+  private menuIdle = 0;
+  /** What the fingertip is over: "knob", a bubble index, or null. */
+  private hover: Hover | null = null;
+  private lastHover: { target: Hover; t: number } | null = null;
+  private knobFlash = 0;
+  private reach: { x0: number; x1: number; y0: number; y1: number } | null = null;
   private textSize = 1; // index into TEXT_SIZES
   private readonly TEXT_SIZES = [
     { label: "S", scale: 0.85 },
@@ -183,58 +346,109 @@ export class SignCheckController extends BaseScriptComponent {
   ];
 
   private hud: SceneObject;
-  private scale = 1;
-  private halfH = 20;
-  /** HUD y below which a hand counts as signing (above it, it is reaching for buttons). */
-  private controlLine = 0;
+  private halfW = 14.3;
+  private halfH = 8;
+  private knobX = 0;
+  private knobY = 0;
   private cursor: SceneObject;
   private cursorRing: RoundedRectangle;
   private cursorDot: RoundedRectangle;
-  private buttons: HudButton[] = [];
-  private btn: Record<string, HudButton> = {};
-  private groups: Record<string, SceneObject> = {};
   private audio: AudioComponent | null = null;
+  private textCache = new Map<Text, string>();
 
-  // shared pieces
+  // top corners: status, conversation, notices
   private statusText: Text;
-  private noticePill: Glass;
-  private noticeText: Text;
   private threadText: Text;
-  // info panel (idle / consent / paused / stopped)
-  private infoPanel: Glass;
-  private infoTitle: Text;
-  private infoBody: Text;
-  // your turn: sign card
-  private cardPanel: Glass;
-  private cardCaption: Text;
-  private cardBadge: Text;
-  private cardEnglish: Text;
-  private cardGloss: Text;
-  private cardParams: Text[] = [];
-  private cardFoot: Text;
-  private nameImgs: { obj: SceneObject; img: RoundedRectangle; imgObj: SceneObject; letter: Text }[] = [];
-  // their turn: live letters
-  private spellPanel: Glass;
+  private noticeText: Text;
+  private knobHint: SceneObject;
+  // pop-up over the panel: what someone is saying
+  private pop: Glass;
+  private popW = 18;
+  private popTag: Text;
+  private popText: Text;
+  private spellRoot: SceneObject;
   private tiles: { letter: Text; conf: Text }[] = [];
   private seeingText: Text;
-  private spellHelp: Text;
-  // practice
-  private practiceRoot: SceneObject;
-  private bigLetter: Text;
-  private howText: Text;
-  private tipText: Text;
-  private seeText: Text;
+  private popKey = "";
+  private popAt = -100;
+  // queue along the bottom
+  /** The bottom pane: the current step's picture (left) and what to do now, live (right). */
+  private step: {
+    root: SceneObject; pic: RoundedRectangle; picObj: SceneObject; picShown: string; big: Text; label: Text;
+    progress: Text; todo: Text; live: Text; more: Text; checks: Text[]; holdBar: RoundedRectangle; holdObj: SceneObject; holdX0: number; holdW: number;
+  };
+  private stepOn = false;
+  /** What the ghost hand worked out this frame, shown as text in the step pane. */
+  private ghostInfo: { calibrating: boolean; calPct: number; hand: boolean; moves: string[]; allOk: boolean } | null = null;
+  // "show how" button and the instruction pane it expands (collapsed during a conversation, so it doesn't block the view)
+  private expandBtn: Glass;
+  private expandLabel: Text;
+  private expandY = 0;
+  private detailsOpen = false;
+  private guidePanelObj: SceneObject;
+  private popLowY = 0;
+  private popHighY = 0;
+  // voice panel: live caption + waveform while it's your turn to speak
+  private voice: Glass;
+  private voiceTag: Text;
+  private voiceCaption: Text;
+  private voiceBars: RoundedRectangle[] = [];
+  private wave: number[] = [];
+  private levelQueue: number[] = [];
+  private lvSeen = -1;
+  private waveT = 0;
+  private voiceOn = false;
+  private voiceLowY = 0;
+  private voiceY = 0;
+  /** Speech waiting for the wearer to confirm (pinch ✓ Sign it / say "sign it") before it becomes a sign. */
+  private heard: { text: string; conf: number; at: number } | null = null;
+  private partialText = "";
+  private partialAt = -1;
+  private heardBtns: { key: "signit" | "again"; obj: SceneObject; x: number; w: number; label: Text }[] = [];
+  private heardBtnY = 0;
+  private voiceHighY = 0;
+  private lastPartialAt = -100;
+  // ghost hand: target wireframe + your tracked points; calibration of where / how far you sign
+  private ghost: GhostHandView;
+  private mine: V2[] | null = null;
+  private mirrorHand = false;
+  private handDist = 0;
+  private cal: { d0: number; x: number; y: number; s: number } | null = null;
+  private calHold = 0;
+  private calPrev: V2 | null = null;
+  private calibrating = false;
+  // instruction panel (above the queue)
+  private panelTop = 0;
+  private panelIW = 18;
+  private logo: SceneObject;
+  private guideTitle: Text;
+  private guideSub: Text;
+  private guideBadge: Text;
+  private footer: Text;
+  private signRoot: SceneObject;
+  private rows: { obj: SceneObject; glyph: Text; pic: RoundedRectangle; picObj: SceneObject; title: Text; text: Text }[] = [];
+  private letterRoot: SceneObject;
   private wordLetters: Text[] = [];
-  private checkTexts: Text[] = [];
+  private wordX = 0;
+  private bigLetter: Text;
+  private letterPic: RoundedRectangle;
+  private letterPicObj: SceneObject;
   private holdBar: RoundedRectangle;
   private holdBarObj: SceneObject;
-  private refImage: RoundedRectangle;
-  private refImageObj: SceneObject;
-  private refLetter: Text;
-  private refShown = "";
+  private holdX = 0;
+  private holdY = 0;
+  private howText: Text;
+  private checkTexts: Text[] = [];
+  private tipText: Text;
+  private picShown = "";
   private celebrate = 0;
   private doneLogged = false;
-  private textCache = new Map<Text, string>();
+  // knob
+  private knobInner: Glass;
+  private knobIcon: Text;
+  private knobLabel: Text;
+  private menuRoot: SceneObject;
+  private bubbles: { g: Glass; icon: Text; label: Text; x: number; y: number; opt: KnobOption | null }[] = [];
 
   onAwake(): void {
     SignCheckController.instance = this;
@@ -278,7 +492,16 @@ export class SignCheckController extends BaseScriptComponent {
     }
     this.buildHud();
     this.render();
-    this.createEvent("UpdateEvent").bind(() => this.tick());
+    this.createEvent("UpdateEvent").bind(() => {
+      // One failing part must never freeze the HUD or pinching: log it (once) and carry on next frame.
+      try {
+        this.tick();
+      } catch (e) {
+        const k = String(e);
+        this.tickErrors[k] = (this.tickErrors[k] || 0) + 1;
+        if (this.tickErrors[k] === 1) print(`[SignCheck] error in update (kept running): ${k}`);
+      }
+    });
     print(`[SignCheck] ready · Closer Live · readable letters ${LIVE_LETTERS}`);
     if (DEV_SHOW) {
       const ev = this.createEvent("DelayedCallbackEvent");
@@ -295,14 +518,21 @@ export class SignCheckController extends BaseScriptComponent {
       for (const end = t + ms; t < end; t += 66)
         this.convo.observeLetter(vis ? { t, handVisible: true, quality: "ok", letter: l, confidence: l ? 0.9 : 0 } : { t, handVisible: false });
     };
+    if (screen === "practice") return void this.press("PractiseButton");
     this.press("StartButton");
     if (screen === "consent") return;
     this.press("AgreeButton");
+    if (screen === "listen") return;
+    if (screen === "heard") return void this.heardFinal("I like coffee", 0.42);
     this.press("SayHello");
     if (screen === "you") return;
     this.press("SayName");
     if (screen === "name") return;
-    if (screen === "practice") return void this.press("ContextButton");
+    if (screen === "letters") return void this.press("ContextButton");
+    if (screen === "ghost") {
+      this.cal = { d0: 40, x: 0, y: -3.4, s: 2.4 };
+      return void this.press("ContextButton");
+    }
     this.press("TurnButton");
     if (screen === "unclear") return void (feed("M", 700), feed(null, 200, false), feed(null, 2000));
     for (const l of ["M", "A", "Y"]) feed(l, 700), feed(null, 200, false);
@@ -313,7 +543,10 @@ export class SignCheckController extends BaseScriptComponent {
 
   /** Speech hook (AsrModule onTranscriptionUpdateEvent) for a signed-in build. */
   asr(text: string, isFinal: boolean): void {
-    this.convo.asr(text, isFinal);
+    if (isFinal) this.heardFinal(text);
+    else this.heardPartial(text);
+    this.syncGuide();
+    this.render();
   }
 
   private onEffect(e: Effect): void {
@@ -328,6 +561,14 @@ export class SignCheckController extends BaseScriptComponent {
 
   private startSpeech(): void {
     this.asrWanted = true;
+    if (this.useLaptopSpeech) {
+      // Polled from tick(); the first answer only sets the baseline, so nothing said before the mic turned on counts.
+      this.speech = "starting";
+      this.bridge.seq = -1;
+      this.bridge.pseq = -1;
+      print(`[Closer] speech: laptop recognizer at ${this.laptopSpeechUrl}`);
+      return;
+    }
     if (!this.asrModule) {
       this.speech = "unavailable";
       print(`[Closer] speech unavailable: ${this.speechWhy}`);
@@ -340,8 +581,11 @@ export class SignCheckController extends BaseScriptComponent {
       o.onTranscriptionUpdateEvent.add((ev: AsrModule.TranscriptionUpdateEvent) => {
         if (!this.asrWanted) return;
         this.speech = "listening";
+        this.lastPartialAt = getTime();
         if (ev.isFinal) print(`[Closer] heard (final): "${ev.text}"`);
-        if (ev.text.trim().length > 0) this.convo.asr(ev.text, ev.isFinal);
+        if (!ev.text.trim()) return;
+        if (ev.isFinal) this.heardFinal(ev.text, 1);
+        else this.heardPartial(ev.text);
       });
       o.onTranscriptionErrorEvent.add((code: AsrModule.AsrStatusCode) => {
         this.speech = "unavailable";
@@ -365,6 +609,10 @@ export class SignCheckController extends BaseScriptComponent {
 
   private stopSpeech(): void {
     this.asrWanted = false;
+    if (this.useLaptopSpeech) {
+      if (this.speech !== "unavailable") this.speech = "off";
+      return;
+    }
     if (this.speech === "listening" && this.asrModule) {
       try {
         this.asrModule.stopTranscribing();
@@ -375,75 +623,179 @@ export class SignCheckController extends BaseScriptComponent {
     if (this.speech !== "unavailable") this.speech = "off";
   }
 
+  /** Laptop speech bridge: poll the local recognizer for new partial / final text. */
+  private pollLaptopSpeech(): void {
+    const b = this.bridge;
+    if (!this.asrWanted || !this.useLaptopSpeech || b.blocked || b.inflight || getTime() - b.last < 0.12) return;
+    if (!this.internet) {
+      try {
+        this.internet = require("LensStudio:InternetModule") as InternetModule;
+      } catch (e) {
+        this.speech = "unavailable";
+        this.speechWhy = "no internet module here";
+        return;
+      }
+    }
+    b.inflight = true;
+    b.last = getTime();
+    let req: Promise<Response>;
+    try {
+      req = this.internet.fetch(this.laptopSpeechUrl, { method: "GET" });
+    } catch (e) {
+      // Lens Studio refuses http:// unless Experimental APIs are on (Project Settings).
+      b.inflight = false;
+      b.blocked = /not secure|insecure|Experimental/i.test(String(e))
+        ? "turn on Experimental APIs in Project Settings, then restart the preview"
+        : "laptop speech could not start here";
+      this.speech = "unavailable";
+      this.speechWhy = b.blocked;
+      print(`[Closer] laptop speech blocked: ${e} → ${b.blocked}`);
+      return;
+    }
+    req
+      .then((r) => r.text())
+      .then((txt) => {
+        b.inflight = false;
+        this.onLaptopSpeech(txt);
+      })
+      .catch((e) => {
+        b.inflight = false;
+        b.fails++;
+        this.speech = "unavailable";
+        this.speechWhy = "start tools/local-speech on the laptop";
+        if (b.fails === 1 || b.fails % 40 === 0) print(`[Closer] laptop speech not reachable at ${this.laptopSpeechUrl}: ${e}`);
+      });
+  }
+
+  private onLaptopSpeech(txt: string): void {
+    const b = this.bridge;
+    let d: { seq: number; text: string; conf?: number; pseq: number; partial: string; lvi?: number; levels?: number[] };
+    try {
+      d = JSON.parse(txt);
+    } catch (e) {
+      return;
+    }
+    if (!this.asrWanted) return;
+    if (typeof d.lvi === "number" && d.levels) {
+      // New mic samples since the last answer go to the waveform.
+      if (this.lvSeen >= 0) {
+        const fresh = Math.min(d.levels.length, Math.max(0, d.lvi - this.lvSeen));
+        for (const v of d.levels.slice(d.levels.length - fresh)) this.levelQueue.push(v);
+        if (this.levelQueue.length > 24) this.levelQueue.splice(0, this.levelQueue.length - 24);
+      }
+      this.lvSeen = d.lvi;
+    }
+    if (this.speech !== "listening") print("[Closer] speech: listening (laptop)");
+    this.speech = "listening";
+    b.fails = 0;
+    if (b.seq < 0) {
+      b.seq = d.seq;
+      b.pseq = d.pseq;
+      return;
+    }
+    if (d.seq > b.seq) {
+      b.seq = d.seq;
+      b.pseq = d.pseq;
+      if (d.text.trim()) {
+        const conf = typeof d.conf === "number" ? d.conf : 1;
+        print(`[Closer] heard (laptop): "${d.text}" (confidence ${conf.toFixed(2)})`);
+        this.heardFinal(d.text, conf);
+      }
+    } else if (d.pseq > b.pseq) {
+      b.pseq = d.pseq;
+      this.heardPartial(d.partial);
+    }
+  }
+
   // ───────── per frame ─────────
 
   private tick(): void {
-    const dtMs = getDeltaTime() * 1000;
+    const dt = getDeltaTime();
+    this.pollLaptopSpeech();
     const h = this.readHand();
     this.features = h ? handFeatures(h) : null;
     this.seen = this.features ? recognizeLetter(this.features) : null;
+    this.readMine(h);
     this.logShape();
 
-    const cur = h ? this.cursorLocal(h) : null;
-    const reaching = !!cur && cur.y > this.controlLine;
+    const cur = h ? this.toHud(h.index[3]) : null;
+    if (cur) this.logReach(cur);
+    const knobDist = cur ? Math.sqrt((cur.x - this.knobX) ** 2 + (cur.y - this.knobY) ** 2) : Infinity;
+    // A hand at the knob is the wearer reaching for a control, not signing.
+    const reaching = knobDist <= (this.menuOpen ? this.ringRadius() + BUB_R + HOVER_PAD : R_OUT + HOVER_PAD) || (!!cur && (this.onExpand(cur) || !!this.onHeardBtn(cur)));
 
-    // Their turn: live letters into the no-guess buffer. A hand up among the
-    // buttons is the wearer reaching for a control, not the partner signing.
+    // Their turn: live letters into the no-guess buffer.
     const s = this.snap;
     if (this.liveInput && !this.practice && s.phase === "active" && s.mode === "fingerspelling_to_text" && s.capture.camera) {
       const obs = this.feed.sample(reaching ? null : this.features, getTime() * 1000);
       if (obs) this.convo.observeLetter(obs);
     }
 
-    if (this.practice) this.tickPractice(dtMs);
+    // Your turn / practice: the checker follows your hand through the guide's letters.
+    this.syncGuide();
+    const screen = this.screenFor();
+    if ((screen === "you" || screen === "practice") && this.guide && !this.guide.onSign && this.state && !this.state.done) {
+      this.tickCoach(reaching ? null : this.features, dt * 1000);
+    }
 
-    // Pinch cursor and buttons.
-    const p = this.pinch.update(this.features);
+    // Fingertip cursor and the knob.
+    const p = this.updatePinch();
     this.cursor.enabled = !!cur;
-    let hover: HudButton | null = null;
+    this.updateMenu(cur, p.pressed, dt);
     if (cur) {
       setLocal(this.cursor, cur.x, cur.y, 0.3);
-      hover =
-        this.buttons.find(
-          (b) =>
-            b.group.enabled &&
-            b.g.obj.enabled &&
-            Math.abs(cur.x - b.x) <= b.w / 2 + HIT_PAD_X &&
-            Math.abs(cur.y - b.y) <= b.h / 2 + HIT_PAD_Y,
-        ) || null;
-      const on = p.down || !!hover;
+      const on = p.down || this.hover !== null;
       this.cursorRing.borderColor = additive(on ? MINT : withAlpha(TEXT, 0.9));
       this.cursorDot.backgroundColor = additive(p.down ? MINT : withAlpha(TEXT, 0.5));
-      const sc = p.down ? 0.7 : hover ? 1.25 : 1;
+      const sc = p.down ? 0.7 : this.hover !== null ? 1.25 : 1;
       this.cursor.getTransform().setLocalScale(new vec3(sc, sc, sc));
     }
-    if (p.pressed) {
-      if (hover) this.pressButton(hover, "pinch");
-      else print("[SignCheck] pinch (not on a button)");
-    }
-    this.updateDwell(hover, dtMs / 1000);
-    for (const b of this.buttons) {
-      b.flash = Math.max(0, b.flash - dtMs / 1000);
-      if (b.flash > 0) b.g.setGlow(withAlpha(MINT, 0.55));
-      else if (b === hover) b.g.setGlow(withAlpha(TEXT, 0.25));
-      else b.g.setGlow(null);
-      const f = b === this.dwellBtn ? Math.min(1, this.dwell / DWELL_S) : 0;
-      b.fillObj.enabled = f > 0.02;
-      if (f > 0.02) {
-        const w = b.w * f;
-        b.fill.size = new vec2(w, b.h);
-        b.fill.cornerRadius = Math.min(b.h / 2, w / 2);
-        setLocal(b.fillObj, -b.w / 2 + w / 2, 0, 0.012);
-      }
-    }
 
-    this.celebrate = Math.max(0, this.celebrate - dtMs / 1000);
+    this.celebrate = Math.max(0, this.celebrate - dt);
     this.render();
+    this.updateGhost(dt);
+    this.renderWave(dt);
+    this.renderMenu(dt);
   }
 
-  private tickPractice(dtMs: number): void {
+  /** Lag-free pinch on raw joints with hysteresis. Any hand shape counts; it only acts on the options. */
+  private updatePinch(): { down: boolean; pressed: boolean } {
+    const was = this.pinchDown;
+    const r = this.raw;
+    if (!r) this.pinchDown = false;
+    else {
+      const d = (p: P3, q: P3) => Math.sqrt((p.x - q.x) ** 2 + (p.y - q.y) ** 2 + (p.z - q.z) ** 2);
+      const palm = Math.max(1e-3, d(r.i0, r.p0));
+      this.pinchGapRaw = d(r.thumb, r.index) / palm;
+      this.pinchDown = was ? this.pinchGapRaw < this.pinchOpen : this.pinchGapRaw <= this.pinchClose;
+    }
+    const pressed = this.pinchDown && !was;
+    if (pressed) print(`[SignCheck] pinch (gap ${this.pinchGapRaw.toFixed(2)} of palm width)`);
+    return { down: this.pinchDown, pressed };
+  }
+
+  /** Logs how far across the view the hand is actually tracked (to place the knob inside it). */
+  private logReach(c: vec2): void {
+    const r = this.reach;
+    if (!r) {
+      this.reach = { x0: c.x, x1: c.x, y0: c.y, y1: c.y };
+      return;
+    }
+    const grew = c.x < r.x0 - 0.5 || c.x > r.x1 + 0.5 || c.y < r.y0 - 0.5 || c.y > r.y1 + 0.5;
+    if (!grew) return;
+    r.x0 = Math.min(r.x0, c.x);
+    r.x1 = Math.max(r.x1, c.x);
+    r.y0 = Math.min(r.y0, c.y);
+    r.y1 = Math.max(r.y1, c.y);
+    print(
+      `[SignCheck] hand seen x ${r.x0.toFixed(1)}..${r.x1.toFixed(1)}, y ${r.y0.toFixed(1)}..${r.y1.toFixed(1)} ` +
+        `(view ±${this.halfW.toFixed(1)} × ±${this.halfH.toFixed(1)}, knob at ${this.knobX.toFixed(1)}, ${this.knobY.toFixed(1)})`,
+    );
+  }
+
+  private tickCoach(f: HandFeatures | null, dtMs: number): void {
     const prevIndex = this.state ? this.state.index : 0;
-    this.state = this.coach.update(this.features, dtMs);
+    this.state = this.coach.update(f, dtMs);
     if (this.state.justMatched) {
       print(`[SignCheck] ✓ ${this.state.word[prevIndex]} (${this.state.word})`);
       this.celebrate = 0.6;
@@ -455,38 +807,275 @@ export class SignCheckController extends BaseScriptComponent {
     }
   }
 
-  private pressButton(b: HudButton, how: string): void {
-    print(`[SignCheck] ${how} → ${b.name}`);
-    b.flash = 0.35;
-    this.dwellBtn = null;
-    this.dwell = 0;
-    this.dwellLatched = b;
-    b.onPress();
+  // ───────── guide (left panel) ─────────
+
+  private cardKey(c: CardView | null): string {
+    if (!c) return "";
+    switch (c.kind) {
+      case "phrase":
+        return `phrase:${c.card.id}:${c.name || ""}`;
+      case "fingerspell":
+        return `spell:${c.word}`;
+      case "ambiguous":
+        return "ambiguous:" + c.options.map((o) => o.id).join(",");
+      default:
+        return "unmatched:" + c.text;
+    }
+  }
+
+  private signStep(c: Extract<CardView, { kind: "phrase" }>): SignStep {
+    const p = c.card.parameters;
+    const m = /\(([A-Z])\)/.exec(p.handshape.label);
+    return {
+      english: capFirst(c.card.english) + (c.name ? " " + c.name.toUpperCase() : ""),
+      gloss: "ASL: " + c.card.gloss,
+      badge: c.unreviewed ? "UNREVIEWED DRAFT · awaiting Deaf review" : "Reviewed",
+      params: [
+        { title: "Hand", text: p.handshape.label },
+        { title: "Where", text: p.location.label },
+        { title: "Move", text: p.movement.label },
+        { title: "Palm", text: p.palm.label },
+        { title: "Face", text: p.face.label },
+      ],
+      pic: m && HAND_TEX[m[1]] ? m[1] : "",
+    };
+  }
+
+  /** What the guide should teach now: practice word, the word to sign back, or the current card. */
+  private wantedGuide(): Guide | null {
+    if (this.practice) return { key: `practice:${this.practice.word}:${this.guideRun}`, sign: null, word: this.practice.word, onSign: false };
+    if (this.echo) return { key: `echo:${this.echo}:${this.guideRun}`, sign: null, word: this.echo, onSign: false };
+    const c = this.snap.card;
+    if (c && c.kind === "phrase") {
+      // A whole sign first; a name in it is then fingerspelled.
+      return { key: this.cardKey(c), sign: this.signStep(c), word: c.name ? c.name.toUpperCase() : "", onSign: true };
+    }
+    if (c && c.kind === "fingerspell") return { key: this.cardKey(c), sign: null, word: c.word.toUpperCase(), onSign: false };
+    return null;
+  }
+
+  private syncGuide(): void {
+    const ck = this.cardKey(this.snap.card);
+    if (ck !== this.lastCardKey) {
+      this.lastCardKey = ck;
+      this.echo = null; // a new card replaces "sign it back"
+    }
+    const w = this.wantedGuide();
+    if (!w) {
+      this.guide = null;
+      if (!this.practice) this.state = null;
+      return;
+    }
+    if (this.guide && this.guide.key === w.key) return;
+    this.guide = w;
+    this.heard = null; // something new to sign: whatever was waiting is replaced
+    this.doneLogged = false;
+    this.state = w.word && !w.onSign ? this.coach.start(w.word) : null;
+    print(`[SignCheck] guide: ${w.sign ? `sign "${w.sign.english}"` : ""}${w.sign && w.word ? " then " : ""}${w.word ? `spell ${w.word}` : ""}`);
+  }
+
+  /** From the whole sign on to the name's letters. */
+  private toLetters(): void {
+    if (!this.guide) return;
+    if (!this.guide.word) {
+      // A sign with nothing to spell after it: mark it signed.
+      this.guide.done = true;
+      this.guide.onSign = false;
+      print(`[SignCheck] signed: ${this.guide.sign ? this.guide.sign.english : ""}`);
+      return;
+    }
+    this.guide.onSign = false;
+    this.doneLogged = false;
+    this.state = this.coach.start(this.guide.word);
+  }
+
+  /** Test hook: the word the guide is spelling ("" if none). */
+  guideWord(): string {
+    return this.guide ? this.guide.word : "";
+  }
+
+  // ───────── knob ─────────
+
+  /** Options on the knob for the current screen, in knob order. */
+  private options(): KnobOption[] {
+    const m = this.menus;
+    switch (this.screenFor()) {
+      case "consent":
+        return m.Consent;
+      case "you":
+        return [...m.You.filter((o) => !/^SpellButton/.test(o.name) || !!this.candidate(+o.name.slice(-1))), ...m.Session];
+      case "them":
+        return [...m.Them, ...m.Session];
+      case "paused":
+        return m.Paused;
+      case "stopped":
+        return m.Stopped;
+      case "practice":
+        return m.Practice.filter((o) => o.name !== "WordButton" || (!!this.practice && this.practice.free));
+      default:
+        return m.Idle;
+    }
+  }
+
+  /** An option's label right now (some change with the conversation). */
+  private textOf(o: KnobOption): string {
+    const s = this.snap;
+    switch (o.name) {
+      case "TurnButton":
+        return s.mode === "speech_to_sign" ? "Their turn" : "Your turn";
+      case "PinButton": {
+        const last = s.thread.length ? s.thread[s.thread.length - 1] : null;
+        return last && last.pinned ? "Unpin" : "Pin";
+      }
+      case "ContextButton":
+        return this.contextAction().text;
+      case "SpellButton1":
+      case "SpellButton2":
+        return `Fingerspell ${(this.candidate(+o.name.slice(-1)) || "").toUpperCase()}`;
+      case "WordButton":
+        return `Word: ${PRACTICE_WORDS[(this.freeWordIndex + 1) % PRACTICE_WORDS.length]}`;
+      case "TextSizeButton":
+        return `Text: ${this.TEXT_SIZES[this.textSize].label}`;
+      default:
+        return o.text;
+    }
+  }
+
+  private iconOf(o: KnobOption): string {
+    if (o.name === "ContextButton") return this.contextAction().icon;
+    if (/^SpellButton/.test(o.name)) return "Aa";
+    return ICONS[o.name] || "•";
+  }
+
+  /** Test hook: is this option on the knob right now? */
+  hasOption(name: string): boolean {
+    return this.options().some((o) => o.name === name);
+  }
+
+  /** Test hook: an option's current label ("" if it is not on the knob). */
+  optionText(name: string): string {
+    const o = this.options().find((x) => x.name === name);
+    return o ? this.textOf(o) : "";
+  }
+
+  /** Bubbles fan out below the button (it sits at the top), left to right, never touching. */
+  private fan(): { r: number; angles: number[] } {
+    const n = Math.min(MAX_BUBBLES, this.options().length);
+    const span = Math.min(180, Math.max(0, (n - 1) * 40));
+    const step = n > 1 ? span / (n - 1) : 0;
+    const r = n > 1 ? Math.max(4.2, (BUB_R + 0.25) / Math.sin((step / 2) * (Math.PI / 180))) : 4.2;
+    const angles: number[] = [];
+    for (let i = 0; i < n; i++) angles.push(270 - span / 2 + i * step);
+    return { r, angles };
+  }
+
+  private ringRadius(): number {
+    return this.fan().r;
+  }
+
+  /** Place the option bubbles on the fan under the button. */
+  private layoutBubbles(): void {
+    const opts = this.options();
+    const f = this.fan();
+    const n = f.angles.length;
+    for (let i = 0; i < MAX_BUBBLES; i++) {
+      const b = this.bubbles[i];
+      b.opt = i < n ? opts[i] : null;
+      b.g.obj.enabled = this.menuOpen && i < n;
+      if (i >= n) continue;
+      const a = f.angles[i] * (Math.PI / 180);
+      b.x = this.knobX + Math.cos(a) * f.r;
+      b.y = this.knobY + Math.sin(a) * f.r;
+      setLocal(b.g.obj, b.x, b.y, 0.6);
+    }
+  }
+
+  private setMenu(open: boolean, why: string): void {
+    if (open === this.menuOpen) return;
+    this.menuOpen = open;
+    this.menuIdle = 0;
+    this.layoutBubbles();
+    print(`[SignCheck] options ${open ? "open" : "closed"} (${why})`);
+  }
+
+  /** Point to highlight, pinch to press: the button opens the ring, a bubble runs its option. */
+  private updateMenu(cur: vec2 | null, pinched: boolean, dt: number): void {
+    const screen = this.screenFor();
+    if (screen !== this.menuScreen) {
+      this.menuScreen = screen;
+      this.setMenu(false, "screen changed");
+    } else if (this.menuOpen) this.layoutBubbles(); // labels/options can change while open
+
+    // What is under the fingertip?
+    let hover: Hover | null = null;
+    if (cur) {
+      const dk = Math.sqrt((cur.x - this.knobX) ** 2 + (cur.y - this.knobY) ** 2);
+      if (dk <= R_IN + HOVER_PAD) hover = "knob";
+      else if (this.onExpand(cur)) hover = "expand";
+      else if (this.onHeardBtn(cur)) hover = this.onHeardBtn(cur);
+      else if (this.menuOpen) {
+        let best = BUB_R + HOVER_PAD;
+        this.bubbles.forEach((b, i) => {
+          if (!b.opt) return;
+          const d = Math.sqrt((cur.x - b.x) ** 2 + (cur.y - b.y) ** 2);
+          if (d <= best) {
+            best = d;
+            hover = i;
+          }
+        });
+      }
+    }
+    if (hover !== this.hover && hover !== null) print(`[SignCheck] pointing at ${typeof hover === "number" ? this.bubbles[hover].opt!.name : hover === "knob" ? "options button" : hover === "expand" ? "show-how button" : hover === "signit" ? "Sign it" : "Say again"}`);
+    this.hover = hover;
+    const t = getTime();
+    if (hover !== null) this.lastHover = { target: hover, t };
+
+    // The open ring closes by itself when the hand has been away for a while.
+    if (this.menuOpen) {
+      const near = !!cur && Math.sqrt((cur.x - this.knobX) ** 2 + (cur.y - this.knobY) ** 2) <= this.ringRadius() + BUB_R + 2;
+      this.menuIdle = near ? 0 : this.menuIdle + dt;
+      if (this.menuIdle > MENU_IDLE_S) this.setMenu(false, "hand away");
+    }
+
+    if (!pinched) return;
+    // Closing the fingers moves the fingertip a little: use what it was on just before.
+    const target = hover !== null ? hover : this.lastHover && t - this.lastHover.t < PINCH_MEMORY_S ? this.lastHover.target : null;
+    if (target === null) {
+      print("[SignCheck] pinch (not on the options)");
+      return;
+    }
+    this.lastHover = null;
+    if (target === "expand") {
+      this.play(SFX.letter);
+      this.expandPanel(!this.detailsOpen);
+      return;
+    }
+    if (target === "signit" || target === "again") {
+      this.play(SFX.letter);
+      if (target === "signit") this.confirmHeard("pinch");
+      else this.clearHeard("pinch");
+      return;
+    }
+    if (target === "knob") {
+      this.knobFlash = 0.3;
+      this.play(SFX.letter);
+      this.setMenu(!this.menuOpen, "pinch on button");
+      return;
+    }
+    const opt = this.bubbles[target as number].opt;
+    if (opt) this.choose(opt, "pinch");
+  }
+
+  private choose(o: KnobOption, how: string): void {
+    print(`[SignCheck] ${how} → ${o.name}`);
+    this.knobFlash = 0.35;
+    this.setMenu(false, "chosen");
+    o.run();
+    this.syncGuide();
     this.render();
   }
 
-  /** Hold-to-press: the ring resting on a button fills it, then presses it. */
-  private updateDwell(hover: HudButton | null, dt: number): void {
-    if (hover !== this.dwellLatched) this.dwellLatched = null;
-    // Don't press buttons while the hand is holding a practice letter.
-    const holding = !!this.practice && !!this.state && this.state.hold > 0;
-    const target = hover && hover !== this.dwellLatched && !holding ? hover : null;
-    if (target && target === this.dwellBtn) {
-      this.dwell += dt;
-      this.dwellAway = 0;
-    } else if (target) {
-      this.dwellBtn = target;
-      this.dwell = dt;
-      this.dwellAway = 0;
-    } else if (this.dwellBtn) {
-      this.dwellAway += dt;
-      if (this.dwellAway > DWELL_GRACE_S || holding) {
-        this.dwellBtn = null;
-        this.dwell = 0;
-      }
-    }
-    if (this.dwellBtn && this.dwell >= DWELL_S) this.pressButton(this.dwellBtn, "hold");
-  }
+  // ───────── hand ─────────
 
   private readHand(): HandJoints | null {
     const tr = this.trackers.find((x) => x.t.isTracking());
@@ -499,10 +1088,12 @@ export class SignCheckController extends BaseScriptComponent {
     }
     if (this.hand !== was) this.smooth = {};
     const out: Partial<HandJoints> = {};
+    const rawPts: Record<string, P3> = {};
     for (const k of Object.keys(JOINT_NAMES) as (keyof HandJoints)[]) {
       const pts: P3[] = [];
       for (const n of JOINT_NAMES[k]) {
         const w = tr.joints[n].getTransform().getWorldPosition();
+        rawPts[n] = { x: w.x, y: w.y, z: w.z };
         // Light smoothing: webcam joints jitter ~0.1 in extension frame to frame.
         const prev = this.smooth[n];
         const p = prev
@@ -516,7 +1107,11 @@ export class SignCheckController extends BaseScriptComponent {
     const h = out as HandJoints;
     // Joints collapsed onto one point = no real pose this frame (would read as a fist).
     const d = (p: P3, q: P3) => Math.sqrt((p.x - q.x) ** 2 + (p.y - q.y) ** 2 + (p.z - q.z) ** 2);
-    if (d(h.index[0], h.pinky[0]) < 0.3 || d(h.wrist, h.middle[3]) < 0.5) return null;
+    if (d(h.index[0], h.pinky[0]) < 0.3 || d(h.wrist, h.middle[3]) < 0.5) {
+      this.raw = null;
+      return null;
+    }
+    this.raw = { thumb: rawPts["thumb-3"], index: rawPts["index-3"], i0: rawPts["index-0"], p0: rawPts["pinky-0"] };
     return h;
   }
 
@@ -541,11 +1136,9 @@ export class SignCheckController extends BaseScriptComponent {
     );
   }
 
-  /** Pinch point (between thumb tip and index tip), projected onto the HUD plane, in HUD units. */
-  private cursorLocal(h: HandJoints): vec2 | null {
-    const a = h.thumb[3], b = h.index[3];
-    const mid = new vec3((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2);
-    const screen = this.camera.worldSpaceToScreenSpace(mid);
+  /** A hand point projected onto the HUD plane, in HUD units (x right, y up). */
+  private toHud(pt: P3): vec2 {
+    const screen = this.camera.worldSpaceToScreenSpace(new vec3(pt.x, pt.y, pt.z));
     const onPlane = this.camera.screenSpaceToWorldSpace(screen, this.hudDistance);
     const local = this.hud.getTransform().getInvertedWorldTransform().multiplyPoint(onPlane);
     return new vec2(local.x, local.y);
@@ -566,233 +1159,236 @@ export class SignCheckController extends BaseScriptComponent {
 
   private startPractice(word: string, free: boolean): void {
     this.practice = { word, free };
-    this.doneLogged = false;
-    this.state = this.coach.start(word);
+    this.guideRun++;
     print(`[SignCheck] practise ${word}${free ? " (free)" : ""}`);
+    this.syncGuide();
   }
 
   private endPractice(): void {
     this.practice = null;
     this.state = null;
+    this.guide = null;
+    this.syncGuide();
   }
 
-  /** Context button on your turn: answer their name, practise yours, or a third phrase. */
-  private contextAction(): { text: string; run: () => void } {
+  /**
+   * First option on your turn; changes with context: sign their word back,
+   * move from the whole sign to the name's letters, skip a letter, or a phrase.
+   */
+  private contextAction(): { text: string; icon: string; run: () => void } {
     const s = this.snap;
+    const g = this.guide;
+    if (this.heard && this.screenFor() === "you") {
+      const h = this.heard.text;
+      return { text: `Sign it: "${h.length > 22 ? h.slice(0, 21) + "…" : h}"`, icon: "✓", run: () => this.confirmHeard("options") };
+    }
     const last = s.thread.length ? s.thread[s.thread.length - 1] : null;
-    if (s.lastConfirmed && last && last.who === "partner" && canCheckWord(s.lastConfirmed)) {
+    if (s.lastConfirmed && last && last.who === "partner" && this.echo !== s.lastConfirmed.toUpperCase()) {
       const w = s.lastConfirmed.toUpperCase();
       return {
         text: `Sign ${w} back`,
+        icon: "Aa",
         run: () => {
           this.cmd("echo");
-          this.startPractice(w, false);
+          this.echo = w;
+          this.guideRun++;
+          this.syncGuide();
         },
       };
     }
+    if (g && g.onSign && g.word) return { text: `Next: spell ${g.word}`, icon: "»", run: () => this.toLetters() };
+    if (g && g.onSign && !g.word) return { text: "Done signing", icon: "✓", run: () => this.toLetters() };
+    if (g && !g.onSign && this.state && !this.state.done) return { text: "Skip letter", icon: "»", run: () => (this.state = this.coach.skip()) };
     const c = s.card;
-    if (c && c.kind === "phrase" && c.name && canCheckWord(c.name)) {
-      const w = c.name.toUpperCase();
-      return { text: `Practise ${w}`, run: () => this.startPractice(w, false) };
-    }
     if (c && c.kind === "unmatched" && c.candidates.length) {
       const w = c.candidates[0];
-      return { text: `Fingerspell ${w.toUpperCase()}`, run: () => this.convo.fingerspellWord(w) };
+      return { text: `Fingerspell ${w.toUpperCase()}`, icon: "Aa", run: () => this.convo.fingerspellWord(w) };
     }
-    if (c && c.kind === "fingerspell" && canCheckWord(c.word)) {
-      const w = c.word.toUpperCase();
-      return { text: `Practise ${w}`, run: () => this.startPractice(w, false) };
-    }
-    return { text: "Nice to meet you", run: () => this.convo.choosePhrase("nice-to-meet-you") };
+    return { text: "Nice to meet you", icon: "“ ”", run: () => this.convo.choosePhrase("nice-to-meet-you") };
   }
 
-  /** Test hook: press a HUD button by name, as a pinch would. */
+  /** The i-th word offered for fingerspelling when nothing in the bank matched (0 = the context option's). */
+  private candidate(i: number): string | null {
+    const c = this.snap.card;
+    return c && c.kind === "unmatched" && c.candidates.length > i ? c.candidates[i] : null;
+  }
+
+  private spellCandidate(i: number): void {
+    const w = this.candidate(i);
+    if (w) this.convo.fingerspellWord(w);
+  }
+
+  /**
+   * A short utterance that is a control, not something to sign: "finish" hands
+   * the turn over, "next" moves on from the whole sign / skips a letter.
+   * Returns true when it was one (so it is not turned into a sign card).
+   */
+  private voiceCommand(text: string): boolean {
+    const t = text.toLowerCase().replace(/[^a-z ]/g, "").replace(/\s+/g, " ").trim();
+    if (!t || this.screenFor() !== "you") return false;
+    const g = this.guide;
+    const busy = !!g && !g.done && (g.onSign || (!!this.state && !this.state.done));
+    if (VOICE_NEXT.indexOf(t) !== -1 && busy) {
+      print(`[Closer] voice command "${t}" → ${this.contextAction().text}`);
+      this.press("ContextButton");
+      return true;
+    }
+    if (VOICE_TURN.indexOf(t) !== -1 || (t === "done" && !busy) || (t === "next" && !busy)) {
+      print(`[Closer] voice command "${t}" → their turn`);
+      this.press("TurnButton");
+      return true;
+    }
+    return false;
+  }
+
+  /** Test hook: run an option by name, as opening the options and pinching it would. */
   press(name: string): boolean {
-    const b = this.btn[name];
-    if (!b || !b.group.enabled || !b.g.obj.enabled) return false;
-    this.pressButton(b, "test");
+    const opts = this.options();
+    const i = opts.findIndex((o) => o.name === name);
+    if (i < 0) return false;
+    this.choose(opts[i], "test");
     return true;
   }
 
   // ───────── HUD ─────────
+
+  /** A label with a soft shadow so it reads on any background. */
+  private T(parent: SceneObject, name: string, text: string, cap: number, opts: LabelOpts = {}): Text {
+    const t = label(parent, name, text, cap, opts);
+    t.dropshadowSettings.enabled = true;
+    t.dropshadowSettings.fill.color = new vec4(0, 0, 0, 0.5);
+    t.dropshadowSettings.offset = new vec2(0.05, -0.05);
+    return t;
+  }
+
+  /** Left-aligned label whose box starts at `xLeft`. */
+  private TL(parent: SceneObject, name: string, text: string, cap: number, xLeft: number, y: number, boxW: number, opts: LabelOpts = {}): Text {
+    const t = this.T(parent, name, text, cap, { align: "left", boxW, ...opts });
+    setLocal(t.getSceneObject(), xLeft + boxW / 2, y, 0.1);
+    return t;
+  }
+
+  private rect(parent: SceneObject, name: string, w: number, h: number, color: vec4, x = 0, y = 0, z = 0.03): RoundedRectangle {
+    const o = child(parent, name);
+    setLocal(o, x, y, z);
+    const r = o.createComponent(RoundedRectangle.getTypeName()) as RoundedRectangle;
+    r.size = new vec2(w, h);
+    r.cornerRadius = Math.min(w, h) / 2;
+    r.border = false;
+    r.backgroundColor = additive(color);
+    return r;
+  }
 
   private buildHud(): void {
     const cam = this.camera.getSceneObject();
     this.hud = child(cam, "SignCheckHUD");
     setLocal(this.hud, 0, 0, -this.hudDistance);
 
-    // Fit a 24-unit-wide layout into whatever the camera sees at this distance.
-    const halfH = this.hudDistance * Math.tan(this.camera.fov / 2);
-    const halfW = halfH * this.camera.aspect;
-    this.scale = Math.min(1.4, (2 * halfW * 0.94) / DESIGN_W);
-    this.halfH = halfH / this.scale;
-    this.hud.getTransform().setLocalScale(new vec3(this.scale, this.scale, this.scale));
-    print(`[SignCheck] view ${(2 * halfW).toFixed(1)} × ${(2 * halfH).toFixed(1)} cm at ${this.hudDistance} cm · HUD scale ${this.scale.toFixed(2)}`);
+    // Fit the view: at least 20 wide and 23 tall, so text keeps its size on any display.
+    const halfHcm = this.hudDistance * Math.tan(this.camera.fov / 2);
+    const aspect = this.camera.aspect;
+    this.halfH = Math.max(MIN_HALF_H, MIN_HALF_W / aspect);
+    this.halfW = this.halfH * aspect;
+    const scale = halfHcm / this.halfH;
+    this.hud.getTransform().setLocalScale(new vec3(scale, scale, scale));
+    const W = this.halfW, H = this.halfH;
+    this.knobX = this.optionsOffsetX;
+    this.knobY = H - EDGE - R_OUT + this.optionsOffsetY;
+    print(`[SignCheck] view ${(2 * halfHcm * aspect).toFixed(1)} × ${(2 * halfHcm).toFixed(1)} cm (aspect ${aspect.toFixed(2)}) · HUD ±${W.toFixed(1)} × ±${H.toFixed(1)} units`);
 
-    const top = this.halfH;
-    const statusY = top - 0.55;
-    const rowA = top - 1.15 - BH / 2;
-    const rowB = rowA - BH - 0.35;
-    const contentA = rowA - BH / 2 - 0.5; // top of content when only row A is used
-    const contentB = rowB - BH / 2 - 0.5; // top of content under both rows
-    this.controlLine = contentB + 0.3;
+    this.buildMenus();
 
-    // Status line: capture state in words (never colour alone).
-    this.statusText = label(this.hud, "StatusLine", "", 0.36, { color: withAlpha(TEXT, 0.85), boxW: 23 });
-    setLocal(this.statusText.getSceneObject(), 0, statusY, 0.1);
+    // ── top corners: status + conversation (left), notices (right) ──
+    const sideW = W - R_OUT - 1.0 - EDGE;
+    this.statusText = this.topText(this.hud, "StatusLine", 0.34, -W + EDGE, H - EDGE, sideW, 1.6, "left", SOFT);
+    this.threadText = this.topText(this.hud, "ThreadText", 0.3, -W + EDGE, H - EDGE - 1.9, sideW, 2.2, "left", SOFT);
+    this.noticeText = this.topText(this.hud, "NoticeText", 0.38, W - EDGE - sideW, H - EDGE, sideW, 3, "right", TEXT);
 
-    // ── button groups ──
-    this.row("Idle", rowA, [
-      { name: "StartButton", text: "Start", run: () => this.cmd("start") },
-      { name: "PractiseButton", text: "Practise letters", run: () => this.startPractice(PRACTICE_WORDS[this.freeWordIndex], true) },
-      { name: "TextSizeButton", text: "Text: M", run: () => this.cycleTextSize() },
-    ]);
-    this.row("Consent", rowA, [
-      { name: "AgreeButton", text: "I agree — start", run: () => this.cmd("accept_consent") },
-      { name: "DeclineButton", text: "Not now", run: () => this.cmd("decline_consent") },
-    ]);
-    this.row(
-      "Session",
-      rowA,
-      [
-        { name: "TurnButton", text: "Their turn ▶", run: () => this.cmd("switch_direction") },
-        { name: "RepeatButton", text: "Repeat", run: () => this.cmd("repeat") },
-        { name: "PinButton", text: "Pin", run: () => this.cmd("pin") },
-        { name: "PauseButton", text: "Pause", run: () => this.cmd("pause") },
-        { name: "StopButton", text: "Stop", run: () => this.cmd("stop") },
-      ],
-      0.5,
-    );
-    this.row("You", rowB, [
-      ...QUICK.map((q) => ({
-        name: q.name,
-        text: q.text,
-        run: () => {
-          // A phrase button stands in for speech; "my name is …" goes through the
-          // same resolver speech would use, so the name gets its fingerspelling.
-          if (q.say) this.convo.asr(q.say, true);
-          else if (q.id) this.convo.choosePhrase(q.id);
-        },
-      })),
-      { name: "ContextButton", text: "", run: () => this.contextAction().run() },
-    ]);
-    this.row("Them", rowB, [
-      { name: "BackspaceButton", text: "⌫ Delete", run: () => this.cmd("backspace") },
-      { name: "SpaceButton", text: "Space", run: () => this.cmd("word_break") },
-      { name: "ClearButton", text: "Clear", run: () => this.cmd("clear") },
-      { name: "ConfirmButton", text: "✓ Confirm", run: () => this.cmd("confirm") },
-    ]);
-    this.row("Paused", rowA, [
-      { name: "ResumeButton", text: "Resume", run: () => this.cmd("resume") },
-      { name: "PausedStopButton", text: "Stop & clear", run: () => this.cmd("stop") },
-    ]);
-    this.row("Stopped", rowA, [
-      { name: "RestartButton", text: "Start again", run: () => this.cmd("start") },
-      { name: "StoppedPractiseButton", text: "Practise letters", run: () => this.startPractice(PRACTICE_WORDS[this.freeWordIndex], true) },
-    ]);
-    this.row("Practice", rowA, [
-      { name: "BackButton", text: "◀ Back", run: () => this.endPractice() },
-      { name: "AgainButton", text: "↺ Again", run: () => this.practice && this.startPractice(this.practice.word, this.practice.free) },
-      { name: "SkipButton", text: "Skip ▶", run: () => (this.state = this.coach.skip()) },
-      {
-        name: "WordButton",
-        text: "Next word",
-        run: () => {
-          this.freeWordIndex = (this.freeWordIndex + 1) % PRACTICE_WORDS.length;
-          this.startPractice(PRACTICE_WORDS[this.freeWordIndex], true);
-        },
-      },
-    ]);
+    // ── the step pane along the bottom, instructions just above it ──
+    const PW = Math.min(PANEL_MAX_W, 2 * W - 2 * EDGE);
+    const queueY = -H + EDGE + QUEUE_H / 2;
+    this.buildStep(PW, queueY);
+    this.expandY = queueY + QUEUE_H / 2 + 0.35 + EXP_H / 2;
+    this.expandBtn = glass(this.hud, "ExpandButton", EXP_W, EXP_H, { radius: EXP_H / 2, rim: 0.12, tint: FROST });
+    setLocal(this.expandBtn.obj, 0, this.expandY, 0.25);
+    this.expandLabel = this.T(this.expandBtn.obj, "ExpandLabel", "", 0.36, { boxW: EXP_W - 0.4 });
+    setLocal(this.expandLabel.getSceneObject(), 0, 0, 0.1);
+    const panelY = this.expandY + EXP_H / 2 + 0.35 + PANEL_H / 2;
+    this.buildPanel(PW, panelY);
 
-    // ── info panel ──
-    const infoH = 8;
-    this.infoPanel = glass(this.hud, "InfoPanel", 23, infoH, { radius: 1.4 });
-    setLocal(this.infoPanel.obj, 0, contentA - infoH / 2, 0);
-    this.infoTitle = label(this.infoPanel.obj, "InfoTitle", "", 1.0, { boxW: 21, align: "left" });
-    setLocal(this.infoTitle.getSceneObject(), 0, infoH / 2 - 1.3, 0.1);
-    this.infoBody = label(this.infoPanel.obj, "InfoBody", "", 0.5, { boxW: 21, boxH: 5, wrap: true, align: "left", color: withAlpha(TEXT, 0.92) });
-    setLocal(this.infoBody.getSceneObject(), 0, -0.9, 0.1);
-
-    // ── your turn: sign card ──
-    const cardH = 9;
-    this.cardPanel = glass(this.hud, "SignCardPanel", 23, cardH, { radius: 1.4 });
-    setLocal(this.cardPanel.obj, 0, contentB - cardH / 2, 0);
-    const C = (name: string, text: string, cap: number, x: number, y: number, opts = {}) => {
-      const t = label(this.cardPanel.obj, name, text, cap, opts);
-      setLocal(t.getSceneObject(), x, y, 0.1);
-      return t;
-    };
-    this.cardCaption = C("CardCaption", "YOUR TURN · SIGN THIS", 0.36, -5.5, cardH / 2 - 0.75, { color: withAlpha(TEXT, 0.7), align: "left", boxW: 11 });
-    this.cardBadge = C("CardBadge", "", 0.34, 5.5, cardH / 2 - 0.75, { color: AMBER, align: "right", boxW: 11 });
-    this.cardEnglish = C("CardEnglish", "", 1.0, 0, cardH / 2 - 2.0, { align: "left", boxW: 21 });
-    this.cardGloss = C("CardGloss", "", 0.42, 0, cardH / 2 - 3.1, { align: "left", boxW: 21, color: withAlpha(GREY, 0.95) });
-    for (let i = 0; i < 5; i++) {
-      const col = i % 2, r = Math.floor(i / 2);
-      this.cardParams.push(C("CardParam" + i, "", 0.4, col === 0 ? -5.4 : 5.6, cardH / 2 - 4.1 - r * 0.85, { align: "left", boxW: 10.6 }));
-    }
-    this.cardFoot = C("CardFoot", "", 0.38, 0, -cardH / 2 + 0.6, { boxW: 21, color: withAlpha(TEXT, 0.7) });
-    // Fingerspelled name: small handshape pictures, bottom row.
-    for (let i = 0; i < NAME_SLOTS; i++) {
-      const o = child(this.cardPanel.obj, "NameLetter" + i);
-      setLocal(o, 0, NAME_ROW_Y, 0.08);
-      const imgObj = child(o, "Img");
-      setLocal(imgObj, 0, 0.25, 0);
-      const img = imgObj.createComponent(RoundedRectangle.getTypeName()) as RoundedRectangle;
-      img.size = new vec2(2.1, 2.18);
-      img.cornerRadius = 0.3;
-      img.useTexture = true;
-      img.textureMode = "Stretch";
-      img.border = false;
-      img.blendMode = 1;
-      const l = label(o, "Letter", "", 0.45, { boxW: 2.2 });
-      setLocal(l.getSceneObject(), 0, -1.15, 0.02);
-      o.enabled = false;
-      this.nameImgs.push({ obj: o, img, imgObj, letter: l });
-    }
-
-    // ── their turn: live letters ──
-    const spellH = 6.6;
-    this.spellPanel = glass(this.hud, "SpellPanel", 23, spellH, { radius: 1.4 });
-    setLocal(this.spellPanel.obj, 0, contentB - spellH / 2, 0);
-    const S = (name: string, text: string, cap: number, x: number, y: number, opts = {}) => {
-      const t = label(this.spellPanel.obj, name, text, cap, opts);
-      setLocal(t.getSceneObject(), x, y, 0.1);
-      return t;
-    };
-    S("SpellCaption", "THEIR TURN · LIVE FINGERSPELLING", 0.36, -5.5, spellH / 2 - 0.75, { color: withAlpha(TEXT, 0.7), align: "left", boxW: 11 });
-    S("SpellBadge", "LIVE · phone camera, not yet Specs", 0.34, 5.5, spellH / 2 - 0.75, { color: MINT, align: "right", boxW: 11 });
+    // ── pop-up just above the panel ──
+    this.popW = Math.min(POP_MAX_W, PW);
+    const pw = this.popW;
+    this.pop = glass(this.hud, "Popup", pw, POP_H, { radius: 1.0, tint: new vec4(0.5, 0.54, 0.6, 0.28) });
+    // On top of the "show how" button; above the pane when it is open (kept clear of the Options button).
+    this.popLowY = this.expandY + EXP_H / 2 + 0.4 + POP_H / 2;
+    this.popHighY = Math.min(panelY + PANEL_H / 2 + 0.45 + POP_H / 2, this.knobY - R_OUT - 0.9 - POP_H / 2);
+    setLocal(this.pop.obj, 0, this.popLowY, 0.3);
+    const pl = -pw / 2 + 0.6;
+    this.popTag = this.TL(this.pop.obj, "PopTag", "", 0.32, pl, POP_H / 2 - 0.55, pw - 1.2, { color: MINT });
+    this.popText = this.TL(this.pop.obj, "PopText", "", 0.75, pl, -0.3, pw - 1.2);
+    this.spellRoot = child(this.pop.obj, "SpellPanel");
+    const seeW = 4.2;
+    const tilesW = pw - 1.2 - seeW - 0.3;
+    const pitch = Math.min(1.25, tilesW / MAX_TILES);
     for (let i = 0; i < MAX_TILES; i++) {
-      const x = -10.1 + i * 2.25;
-      this.tiles.push({
-        letter: S("Tile" + i, "", 1.3, x, 0.55, { boxW: 2.2 }),
-        conf: S("TileConf" + i, "", 0.32, x, -0.95, { boxW: 2.2, color: withAlpha(GREY, 0.9) }),
-      });
+      const x = pl + pitch / 2 + i * pitch;
+      const letter = this.T(this.spellRoot, "Tile" + i, "", 0.85, { boxW: pitch });
+      setLocal(letter.getSceneObject(), x, -0.15, 0.1);
+      const conf = this.T(this.spellRoot, "TileConf" + i, "", 0.26, { boxW: pitch, color: SOFT });
+      setLocal(conf.getSceneObject(), x, -0.95, 0.1);
+      this.tiles.push({ letter, conf });
     }
-    this.seeingText = S("SeeingText", "", 0.4, -5.5, -spellH / 2 + 1.35, { align: "left", boxW: 11, color: withAlpha(GREY, 0.95) });
-    this.spellHelp = S("SpellHelp", `Readable: ${SUPPORTED_HANDSHAPES.join(" ")} (static letters)`, 0.34, 5.5, -spellH / 2 + 1.35, {
-      align: "right",
-      boxW: 11,
-      color: withAlpha(GREY, 0.8),
-    });
-    S("SpellNote", "A letter counts once it is held steady. Unsure? It asks again instead of guessing.", 0.32, 0, -spellH / 2 + 0.55, {
-      boxW: 21,
-      color: withAlpha(TEXT, 0.6),
-    });
+    this.seeingText = this.TL(this.spellRoot, "SeeingText", "", 0.3, pw / 2 - 0.6 - seeW, -0.3, seeW, { boxH: 1.2, wrap: true, color: SOFT });
+    this.pop.obj.enabled = false;
 
-    // ── notice + thread (under the content) ──
-    this.noticePill = glass(this.hud, "NoticePill", 21, 1.7, { radius: 0.85, shadow: false });
-    this.noticeText = label(this.noticePill.obj, "NoticeText", "", 0.5, { boxW: 20.4 });
-    setLocal(this.noticeText.getSceneObject(), 0, 0, 0.1);
-    this.threadText = label(this.hud, "ThreadText", "", 0.38, { boxW: 22, color: withAlpha(TEXT, 0.8) });
+    // ── voice panel (same spot as the pop-up): live caption + waveform ──
+    this.voiceLowY = this.expandY + EXP_H / 2 + 0.4 + VOICE_H / 2;
+    this.voiceHighY = Math.min(panelY + PANEL_H / 2 + 0.45 + VOICE_H / 2, this.knobY - R_OUT - 0.9 - VOICE_H / 2);
+    const vw = Math.min(VOICE_MAX_W, pw);
+    this.voice = glass(this.hud, "VoicePanel", vw, VOICE_H, { radius: 1.0, tint: new vec4(0.5, 0.54, 0.6, 0.28) });
+    setLocal(this.voice.obj, 0, this.voiceLowY, 0.3);
+    this.voiceTag = this.TL(this.voice.obj, "VoiceTag", "", 0.3, -vw / 2 + 0.6, VOICE_H / 2 - 0.5, vw - 1.2, { color: MINT });
+    const waveW = vw - 1.6;
+    const bw = waveW / WAVE_BARS;
+    for (let i = 0; i < WAVE_BARS; i++) {
+      const o = child(this.voice.obj, "WaveBar" + i);
+      setLocal(o, -waveW / 2 + bw * (i + 0.5), 0.2, 0.08);
+      const r = o.createComponent(RoundedRectangle.getTypeName()) as RoundedRectangle;
+      r.size = new vec2(bw * 0.55, 0.15);
+      r.cornerRadius = (bw * 0.55) / 2;
+      r.border = false;
+      r.backgroundColor = additive(withAlpha(MINT, 0.85));
+      this.voiceBars.push(r);
+      this.wave.push(0);
+    }
+    this.voiceCaption = this.T(this.voice.obj, "VoiceCaption", "", 0.55, { boxW: vw - 1.0, boxH: 0.9 });
+    // Confirm what was heard: two pills just above the panel (only while something is waiting).
+    this.heardBtnY = VOICE_H / 2 + 0.35 + HEARD_BTN_H / 2;
+    for (const b of HEARD_BTNS) {
+      const g = glass(this.voice.obj, b.name, b.w, HEARD_BTN_H, { radius: HEARD_BTN_H / 2, rim: 0.12, tint: FROST });
+      setLocal(g.obj, b.x, this.heardBtnY, 0.05);
+      const lb = this.T(g.obj, b.name + "Label", b.text, 0.42, { boxW: b.w - 0.3, color: b.key === "signit" ? MINT : TEXT });
+      setLocal(lb.getSceneObject(), 0, 0, 0.1);
+      g.obj.enabled = false;
+      this.heardBtns.push({ key: b.key, obj: g.obj, x: b.x, w: b.w, label: lb });
+    }
+    setLocal(this.voiceCaption.getSceneObject(), 0, -VOICE_H / 2 + 0.6, 0.1);
+    this.voice.obj.enabled = false;
 
-    this.buildPractice(contentA);
+    // ── Options button, top middle ──
+    this.buildKnob();
 
-    // Pinch cursor (last, so it draws on top).
+    // ── ghost hand (target wireframe + your fingertips) ──
+    this.ghost = new GhostHandView(this.hud);
+    this.loadCalibration();
+
+    // Fingertip cursor (last, so it draws on top).
     this.cursor = child(this.hud, "PinchCursor");
     const ringObj = child(this.cursor, "CursorRing");
     this.cursorRing = ringObj.createComponent(RoundedRectangle.getTypeName()) as RoundedRectangle;
-    this.cursorRing.size = new vec2(1.3, 1.3);
-    this.cursorRing.cornerRadius = 0.65;
+    this.cursorRing.size = new vec2(1.2, 1.2);
+    this.cursorRing.cornerRadius = 0.6;
     this.cursorRing.backgroundColor = additive(withAlpha(TEXT, 0.08));
     this.cursorRing.border = true;
     this.cursorRing.borderSize = 0.14;
@@ -800,104 +1396,344 @@ export class SignCheckController extends BaseScriptComponent {
     const dotObj = child(this.cursor, "CursorDot");
     setLocal(dotObj, 0, 0, 0.02);
     this.cursorDot = dotObj.createComponent(RoundedRectangle.getTypeName()) as RoundedRectangle;
-    this.cursorDot.size = new vec2(0.4, 0.4);
-    this.cursorDot.cornerRadius = 0.2;
+    this.cursorDot.size = new vec2(0.38, 0.38);
+    this.cursorDot.cornerRadius = 0.19;
     this.cursorDot.backgroundColor = additive(withAlpha(TEXT, 0.5));
     this.cursor.enabled = false;
   }
 
-  /** Practice (sign checker): coach card + "looks like" card in one row. */
-  private buildPractice(top: number): void {
-    this.practiceRoot = child(this.hud, "PracticeRoot");
-    const cardW = 15.4, cardH = 10.4, refW = 7.6, gap = 0.5;
-    const cardY = top - cardH / 2;
-    const cardX = -DESIGN_W / 2 + 0.25 + cardW / 2;
-    const card = glass(this.practiceRoot, "CoachCard", cardW, cardH, { radius: 1.4 });
-    setLocal(card.obj, cardX, cardY, 0);
-    const L = (name: string, text: string, cap: number, x: number, y: number, opts = {}) => {
-      const t = label(card.obj, name, text, cap, opts);
-      setLocal(t.getSceneObject(), x, y, 0.1);
-      return t;
+  /** Wrapping text whose box hangs from `yTop` (so more lines grow downward). */
+  private topText(parent: SceneObject, name: string, cap: number, xLeft: number, yTop: number, w: number, h: number, align: "left" | "right", color: vec4): Text {
+    const t = this.T(parent, name, "", cap, { align, boxW: w, boxH: h, wrap: true, color });
+    t.verticalAlignment = VerticalAlignment.Top;
+    setLocal(t.getSceneObject(), xLeft + w / 2, yTop - h / 2, 0.1);
+    return t;
+  }
+
+  /** The step pane: picture of the current sign / letter on the left; on the right the step, what to do, and live feedback. */
+  private buildStep(PW: number, y: number): void {
+    const g = glass(this.hud, "StepPanel", PW, QUEUE_H, { radius: 1.0, tint: FROST });
+    setLocal(g.obj, 0, y, 0);
+    const p = g.obj;
+    const x0 = -PW / 2 + 0.5;
+    const pw = STEP_PIC_W;
+    const picObj = child(p, "StepPicture");
+    setLocal(picObj, x0 + pw / 2, 0.35, 0.08);
+    const pic = this.picture(picObj, pw);
+    const big = this.T(p, "StepBig", "", 2.0, { boxW: pw + 0.4 });
+    setLocal(big.getSceneObject(), x0 + pw / 2, 0.35, 0.1);
+    const label = this.T(p, "StepLabel", "", 0.5, { boxW: pw + 0.6, color: MINT });
+    setLocal(label.getSceneObject(), x0 + pw / 2, -QUEUE_H / 2 + 0.45, 0.1);
+    this.rect(p, "StepDivider", 0.035, QUEUE_H - 1.0, withAlpha(TEXT, 0.28), x0 + pw + 0.4, 0);
+    const xr = x0 + pw + 0.8;
+    const rw = PW / 2 - 0.5 - xr;
+    const progress = this.TL(p, "StepProgress", "", 0.36, xr, QUEUE_H / 2 - 0.8, rw, { color: SOFT });
+    const todo = this.TL(p, "StepDo", "", 0.46, xr, 0.45, rw, { boxH: 1.2, wrap: true });
+    const live = this.TL(p, "StepLive", "", 0.55, xr, -0.7, rw, { boxH: 0.8, wrap: true, color: AMBER });
+    const more = this.TL(p, "StepMore", "", 0.36, xr, -1.5, rw, { boxH: 0.8, wrap: true, color: SOFT });
+    const checks: Text[] = [];
+    for (let i = 0; i < 5; i++) {
+      const t = this.T(p, "StepCheck" + i, "", 0.36, { boxW: rw / 5 });
+      setLocal(t.getSceneObject(), xr + (i + 0.5) * (rw / 5), -1.5, 0.1);
+      checks.push(t);
+    }
+    const hy = -QUEUE_H / 2 + 0.38;
+    this.rect(p, "StepHoldTrack", rw, 0.16, withAlpha(TEXT, 0.16), xr + rw / 2, hy, 0.05);
+    const holdBar = this.rect(p, "StepHoldBar", rw, 0.16, MINT, xr + rw / 2, hy, 0.07);
+    this.step = { root: p, pic, picObj, picShown: "", big, label, progress, todo, live, more, checks, holdBar, holdObj: holdBar.getSceneObject(), holdX0: xr, holdW: rw };
+    p.enabled = false;
+  }
+
+  /** The steps of what the guide teaches now, and which one is current (= steps.length when all done). */
+  private queue(): { steps: QStep[]; cur: number } | null {
+    const g = this.guide;
+    if (!g) return null;
+    const steps: QStep[] = [];
+    if (g.sign) steps.push({ sign: true, label: g.sign.gloss.replace(/^ASL:\s*/, "").split(" + ")[0], pic: g.sign.pic });
+    const word = this.state ? this.state.word : g.word.toUpperCase().replace(/[^A-Z]/g, "");
+    if (!g.onSign || g.word) for (const ch of word) steps.push({ sign: false, label: ch, pic: HAND_TEX[ch] ? ch : "" });
+    let cur: number;
+    if (g.done) cur = steps.length;
+    else if (g.onSign) cur = 0;
+    else cur = (g.sign ? 1 : 0) + (this.state ? (this.state.done ? word.length : this.state.index) : 0);
+    return { steps, cur };
+  }
+
+  /** The step pane, one step at a time: picture, step n of m, what to do, and live feedback from the hand checker. */
+  private renderStep(screen: Screen): void {
+    const g = this.guide;
+    const q = screen === "you" || screen === "practice" ? this.queue() : null;
+    const on = !!g && !!q && q.steps.length > 0 && (screen === "practice" || !g.done);
+    this.stepOn = on;
+    const st = this.step;
+    this.show(st.root, on);
+    if (!on || !g || !q) return;
+    const n = q.steps.length;
+    const cur = q.cur;
+    const now = cur < n ? q.steps[cur] : null;
+
+    // Progress: the whole order, the current step in [brackets].
+    let from = 0, to = n;
+    if (n > 9) {
+      from = Math.max(0, Math.min(cur - 3, n - 9));
+      to = from + 9;
+    }
+    const strip = q.steps.slice(from, to).map((x, k) => (from + k < cur ? "✓" + x.label : from + k === cur ? `[${x.label}]` : x.label));
+    const head = now ? `STEP ${cur + 1} OF ${n}` : "ALL DONE";
+    this.put(st.progress, `${head}   ${from > 0 ? "… " : ""}${strip.join("  ")}${to < n ? " …" : ""}`);
+
+    // Left: the picture (or the letter, big, when there is none).
+    const pic = now ? now.pic : "";
+    if (pic !== st.picShown) {
+      st.picShown = pic;
+      st.picObj.enabled = !!pic;
+      if (pic) st.pic.texture = HAND_TEX[pic];
+    }
+    this.put(st.big, pic ? "" : now ? (now.sign ? "" : now.label) : "✓", MINT);
+    this.put(st.label, now ? (now.sign ? now.label : `Letter ${now.label}`) : "Done", MINT);
+
+    // Right: what to do now, and what to change (live).
+    const gi = this.ghostInfo;
+    const hand = gi ? gi.hand : !!this.features;
+    const s = this.state;
+    let todo = "", live = "", liveCol = AMBER, more = "", hold = -1;
+    let checks: { part: string; ok: boolean }[] = [];
+    const moveText = (): string => (gi && gi.moves.length ? `Move ${gi.moves.join(" · ")}` : "");
+    if (!now || (!g.onSign && s && s.done)) {
+      todo = s && !g.onSign ? `✓ You spelled ${s.word}!` : g.sign ? `✓ You signed ${g.sign.english}` : "✓ Done";
+      live = screen === "practice" ? "Well done. Next word, or Again (in Options)." : 'Say something else, or say "finish" to hand over.';
+      liveCol = MINT;
+    } else if (gi && gi.calibrating) {
+      todo = "First, calibrate: hold your open hand up where you like to sign, and keep it still.";
+      live = gi.hand ? `Keep still… ${gi.calPct}%` : "No hand yet · hold it up in front of you";
+      more = "So I know how far away your hand is (front / back).";
+      hold = gi.calPct / 100;
+    } else if (g.onSign && g.sign) {
+      const pr = g.sign.params;
+      todo = `Sign ${g.sign.english} · Hand: ${pr[0].text}`;
+      more = `Where: ${pr[1].text} · Move: ${pr[2].text}`;
+      if (!hand) (live = "Hold your hand up in the outline"), (liveCol = TEXT);
+      else if (moveText()) live = moveText();
+      else if (!gi || gi.allOk) (live = 'Hand shape ✓ · do the movement, then say "next"'), (liveCol = MINT);
+      else live = "Shape your hand like the outline";
+    } else if (s) {
+      todo = `${s.target}: ${s.how || "no checker for this letter yet."}`;
+      checks = s.result && hand ? s.result.checks : [];
+      hold = s.hold;
+      if (this.celebrate > 0) (live = "✓ Nice!"), (liveCol = MINT);
+      else if (/^No checker/.test(s.tip)) live = 'No checker for this letter yet: say "next" to skip';
+      else if (!hand) (live = "Hold your hand up in the outline"), (liveCol = TEXT);
+      else if (moveText()) live = moveText();
+      else if (s.result && s.result.ok) (live = `✓ ${s.target}: hold it steady`), (liveCol = MINT);
+      else live = s.tip;
+    }
+    this.put(st.todo, todo);
+    this.put(st.live, live, liveCol);
+    this.put(st.more, checks.length ? "" : more);
+    for (let i = 0; i < st.checks.length; i++) {
+      const c = checks[i];
+      this.put(st.checks[i], c ? `${c.part} ${c.ok ? "✓" : "✗"}` : "", c ? (c.ok ? MINT : RED) : SOFT);
+    }
+    st.holdObj.enabled = hold > 0;
+    if (hold > 0) {
+      const w = Math.max(0.2, st.holdW * Math.min(1, hold));
+      st.holdBar.size = new vec2(w, 0.16);
+      setLocal(st.holdObj, st.holdX0 + w / 2, -QUEUE_H / 2 + 0.38, 0.07);
+    }
+  }
+
+  /** Bottom panel: header (logo, title, badge, subtitle), two columns of rows or the letter view, footer. */
+  private buildPanel(PW: number, y: number): void {
+    const gT = PANEL_H / 2;
+    this.panelTop = gT;
+    const panel = glass(this.hud, "GuidePanel", PW, PANEL_H, { radius: 1.2, tint: FROST });
+    this.guidePanelObj = panel.obj;
+    setLocal(panel.obj, 0, y, 0);
+    const p = panel.obj;
+    const x0 = -PW / 2 + 0.6, IW = PW - 1.2;
+    this.panelIW = IW;
+
+    // Logo: a soft mint → lilac tile (start screen only).
+    this.logo = child(p, "Logo");
+    setLocal(this.logo, x0 + 0.65, gT - 0.95, 0.05);
+    const lg = this.logo.createComponent(RoundedRectangle.getTypeName()) as RoundedRectangle;
+    lg.size = new vec2(1.3, 1.1);
+    lg.cornerRadius = 0.45;
+    lg.border = false;
+    lg.gradient = true;
+    lg.setBackgroundGradient({
+      type: "Linear",
+      start: new vec2(-1, 1),
+      end: new vec2(1, -1),
+      stop0: { enabled: true, color: additive(withAlpha(MINT, 0.95)), percent: 0 },
+      stop1: { enabled: true, color: additive(new vec4(0.78, 0.72, 1, 0.9)), percent: 0.6 },
+      stop2: { enabled: true, color: additive(new vec4(1, 1, 1, 0.85)), percent: 1 },
+      stop3: { enabled: false },
+      stop4: { enabled: false },
+    });
+
+    this.guideTitle = this.TL(p, "GuideTitle", "", 0.8, x0, gT - 0.95, IW * 0.64, { boxH: 1.1 });
+    this.guideBadge = this.T(p, "CardBadge", "", 0.3, { align: "right", boxW: IW * 0.34, color: AMBER });
+    setLocal(this.guideBadge.getSceneObject(), x0 + IW - (IW * 0.34) / 2, gT - 0.95, 0.1);
+    this.guideSub = this.TL(p, "GuideSub", "", 0.42, x0, gT - 1.9, IW, { boxH: 1.0, wrap: true, color: SOFT });
+    this.rect(p, "TopDivider", IW, 0.035, withAlpha(TEXT, 0.28), 0, gT - 2.6);
+    this.rect(p, "FootDivider", IW, 0.035, withAlpha(TEXT, 0.28), 0, -gT + 1.15);
+    this.footer = this.TL(p, "GuideFooter", "", 0.34, x0, -gT + 0.58, IW, { color: SOFT });
+
+    // Rows in two columns: info, sign parts, their-turn tips.
+    this.signRoot = child(p, "SignCardPanel");
+    const colW = IW / 2;
+    for (let i = 0; i < ROWS; i++) {
+      const obj = child(this.signRoot, "Row" + i);
+      const tile = glass(obj, "RowTile" + i, 1.1, 1.1, { radius: 0.3, shadow: false, tint: FROST });
+      setLocal(tile.obj, 0.55, 0, 0);
+      const glyph = this.T(obj, "RowIcon" + i, "", 0.42, { boxW: 1.1 });
+      setLocal(glyph.getSceneObject(), 0.55, 0, 0.1);
+      const picObj = child(obj, "RowPic" + i);
+      setLocal(picObj, 0.55, 0, 0.08);
+      const pic = this.picture(picObj, 0.95);
+      const title = this.TL(obj, "RowTitle" + i, "", 0.46, 1.45, 0.3, colW - 1.7);
+      const text = this.TL(obj, "RowText" + i, "", 0.36, 1.45, -0.36, colW - 1.7, { boxH: 0.85, wrap: true, color: SOFT });
+      this.rows.push({ obj, glyph, pic, picObj, title, text });
+    }
+
+    // Letter view: big letter + picture on the left, the word and the checker on the right.
+    this.letterRoot = child(p, "LetterRoot");
+    const midY = (gT - 2.6 + (-gT + 1.15)) / 2;
+    this.holdX = x0 + 1.9;
+    this.bigLetter = this.T(this.letterRoot, "BigLetter", "", 3.0, { boxW: 3.6 });
+    setLocal(this.bigLetter.getSceneObject(), this.holdX, midY + 0.25, 0.1);
+    this.letterPicObj = child(this.letterRoot, "LetterPicture");
+    setLocal(this.letterPicObj, x0 + 6.0, midY, 0.08);
+    this.letterPic = this.picture(this.letterPicObj, 4.0);
+    this.holdY = midY - 2.0;
+    this.rect(this.letterRoot, "HoldTrack", 3.0, 0.3, withAlpha(TEXT, 0.18), this.holdX, this.holdY, 0.05);
+    this.holdBar = this.rect(this.letterRoot, "HoldBar", 3.0, 0.3, MINT, this.holdX, this.holdY, 0.07);
+    this.holdBarObj = this.holdBar.getSceneObject();
+    const xr = x0 + 8.6, rw = IW - 8.6;
+    this.wordX = xr + 0.45;
+    for (let i = 0; i < WORD_SLOTS; i++) this.wordLetters.push(this.T(this.letterRoot, "WordLetter" + i, "", 0.65, { boxW: 0.9 }));
+    this.howText = this.TL(this.letterRoot, "HowText", "", 0.38, xr, midY + 0.55, rw, { boxH: 1.1, wrap: true });
+    for (let i = 0; i < 5; i++) {
+      const t = this.T(this.letterRoot, "Check" + i, "", 0.34, { boxW: rw / 5 });
+      setLocal(t.getSceneObject(), xr + (i + 0.5) * (rw / 5), midY - 0.6, 0.1);
+      this.checkTexts.push(t);
+    }
+    this.tipText = this.TL(this.letterRoot, "TipText", "", 0.4, xr, midY - 1.6, rw, { boxH: 1.0, wrap: true, color: AMBER });
+  }
+
+  /** A handshape picture (247 × 256 px), `w` wide. */
+  private picture(obj: SceneObject, w: number): RoundedRectangle {
+    const img = obj.createComponent(RoundedRectangle.getTypeName()) as RoundedRectangle;
+    img.size = new vec2(w, (w * 256) / 247);
+    img.cornerRadius = Math.min(0.4, w * 0.12);
+    img.useTexture = true;
+    img.textureMode = "Stretch";
+    img.border = false;
+    img.blendMode = 1; // Normal: keep the picture's transparent background
+    obj.enabled = false;
+    return img;
+  }
+
+  /** Knob options per screen (first = most likely next step). */
+  private buildMenus(): void {
+    const phrase = (q: (typeof QUICK)[number]): KnobOption => ({
+      name: q.name,
+      text: q.text,
+      run: () => {
+        // A phrase stands in for speech; "my name is …" goes through the
+        // same resolver speech would use, so the name gets its fingerspelling.
+        if (q.say) this.convo.asr(q.say, true);
+        else if (q.id) this.convo.choosePhrase(q.id);
+      },
+    });
+    const practiseLetters = () => this.startPractice(PRACTICE_WORDS[this.freeWordIndex], true);
+    this.menus = {
+      Idle: [
+        { name: "StartButton", text: "Start", run: () => this.cmd("start") },
+        { name: "PractiseButton", text: "Practise letters", run: practiseLetters },
+        { name: "TextSizeButton", text: "Text: M", run: () => this.cycleTextSize() },
+      ],
+      Consent: [
+        { name: "AgreeButton", text: "I agree", run: () => this.cmd("accept_consent") },
+        { name: "DeclineButton", text: "Not now", run: () => this.cmd("decline_consent") },
+      ],
+      You: [
+        { name: "ContextButton", text: "", run: () => this.contextAction().run() },
+        { name: "SpellButton1", text: "", run: () => this.spellCandidate(1) },
+        { name: "SpellButton2", text: "", run: () => this.spellCandidate(2) },
+        { name: "CalibrateButton", text: "Calibrate hand", run: () => this.recalibrate() },
+        ...QUICK.map(phrase),
+      ],
+      Them: [
+        { name: "ConfirmButton", text: "Confirm", run: () => this.cmd("confirm") },
+        { name: "BackspaceButton", text: "Delete letter", run: () => this.cmd("backspace") },
+        { name: "SpaceButton", text: "Space", run: () => this.cmd("word_break") },
+        { name: "ClearButton", text: "Clear", run: () => this.cmd("clear") },
+      ],
+      Session: [
+        { name: "TurnButton", text: "Their turn", run: () => this.cmd("switch_direction") },
+        { name: "RepeatButton", text: "Repeat", run: () => this.cmd("repeat") },
+        { name: "PinButton", text: "Pin", run: () => this.cmd("pin") },
+        { name: "PauseButton", text: "Pause", run: () => this.cmd("pause") },
+        { name: "StopButton", text: "Stop", run: () => this.cmd("stop") },
+      ],
+      Paused: [
+        { name: "ResumeButton", text: "Resume", run: () => this.cmd("resume") },
+        { name: "PausedStopButton", text: "Stop & clear", run: () => this.cmd("stop") },
+      ],
+      Stopped: [
+        { name: "RestartButton", text: "Start again", run: () => this.cmd("start") },
+        { name: "StoppedPractiseButton", text: "Practise letters", run: practiseLetters },
+      ],
+      Practice: [
+        { name: "BackButton", text: "Back", run: () => this.endPractice() },
+        { name: "SkipButton", text: "Skip letter", run: () => (this.state = this.coach.skip()) },
+        { name: "CalibrateButton", text: "Calibrate hand", run: () => this.recalibrate() },
+        { name: "AgainButton", text: "Again", run: () => this.practice && this.startPractice(this.practice.word, this.practice.free) },
+        {
+          name: "WordButton",
+          text: "Next word",
+          run: () => {
+            this.freeWordIndex = (this.freeWordIndex + 1) % PRACTICE_WORDS.length;
+            this.startPractice(PRACTICE_WORDS[this.freeWordIndex], true);
+          },
+        },
+      ],
     };
-    L("CardCaption", "SIGN THIS LETTER", 0.4, -3.4, cardH / 2 - 1.0, { color: withAlpha(TEXT, 0.7), align: "left", boxW: 7 });
-    this.bigLetter = L("BigLetter", "R", 3.2, BIG_X, 1.0, { color: TEXT });
-    for (let i = 0; i < 6; i++) this.wordLetters.push(L("WordLetter" + i, "", 0.72, 1.2 + i * 1.15, cardH / 2 - 1.05, {}));
-    this.howText = L("HowText", "", 0.48, 2.1, 1.2, { align: "left", boxW: 9.8, boxH: 3.8, wrap: true, color: withAlpha(TEXT, 0.92) });
-    for (let i = 0; i < 5; i++) this.checkTexts.push(L("Check" + i, "", 0.52, -6.0 + i * 3.0, -2.4, { align: "center", boxW: 3.0 }));
-    this.tipText = L("TipText", "", 0.56, 0, -4.0, { boxW: 14.6, color: AMBER });
-
-    const track = child(card.obj, "HoldTrack");
-    setLocal(track, BIG_X, HOLD_Y, 0.05);
-    const tr = track.createComponent(RoundedRectangle.getTypeName()) as RoundedRectangle;
-    tr.size = new vec2(HOLD_W, 0.35);
-    tr.cornerRadius = 0.175;
-    tr.backgroundColor = additive(withAlpha(TEXT, 0.18));
-    this.holdBarObj = child(card.obj, "HoldBar");
-    this.holdBar = this.holdBarObj.createComponent(RoundedRectangle.getTypeName()) as RoundedRectangle;
-    this.holdBar.size = new vec2(HOLD_W, 0.35);
-    this.holdBar.cornerRadius = 0.175;
-    this.holdBar.backgroundColor = additive(MINT);
-
-    const refH = cardH;
-    const ref = glass(this.practiceRoot, "HandRefCard", refW, refH, { radius: 1.2 });
-    setLocal(ref.obj, cardX + cardW / 2 + gap + refW / 2, cardY, 0);
-    const refCap = label(ref.obj, "HandRefCaption", "LOOKS LIKE", 0.36, { color: withAlpha(TEXT, 0.7), boxW: 7 });
-    setLocal(refCap.getSceneObject(), 0.6, refH / 2 - 0.8, 0.1);
-    this.refLetter = label(ref.obj, "HandRefLetter", "R", 0.85, { color: TEXT, boxW: 2.5 });
-    setLocal(this.refLetter.getSceneObject(), -refW / 2 + 1.0, refH / 2 - 0.95, 0.1);
-    this.refImageObj = child(ref.obj, "HandRefImage");
-    setLocal(this.refImageObj, 0, -0.25, 0.08);
-    this.refImage = this.refImageObj.createComponent(RoundedRectangle.getTypeName()) as RoundedRectangle;
-    this.refImage.size = new vec2(6.6, 6.84); // 247 × 256 px
-    this.refImage.cornerRadius = 0.6;
-    this.refImage.useTexture = true;
-    this.refImage.textureMode = "Stretch";
-    this.refImage.border = false;
-    this.refImage.blendMode = 1; // Normal: keep the picture's transparent background (Disabled drew it black)
-    const refNote = label(ref.obj, "HandRefNote", "as the other person sees it", 0.28, { color: withAlpha(TEXT, 0.6), boxW: 7 });
-    setLocal(refNote.getSceneObject(), 0, -refH / 2 + 0.55, 0.1);
-
-    const seeG = glass(this.practiceRoot, "SeePill", 12, 1.8, { radius: 0.9, shadow: false });
-    setLocal(seeG.obj, 0, cardY - cardH / 2 - 1.4, 0);
-    this.seeText = label(seeG.obj, "SeeText", "", 0.55, { boxW: 11.5 });
-    setLocal(this.seeText.getSceneObject(), 0, 0, 0.1);
-    this.practiceRoot.enabled = false;
   }
 
-  /** A row of equal buttons centred across the HUD, in its own group. */
-  private row(group: string, y: number, specs: { name: string; text: string; run: () => void }[], cap = 0.58): void {
-    const g = child(this.hud, group + "Buttons");
-    this.groups[group] = g;
-    const gap = 0.3;
-    const n = specs.length;
-    const w = Math.min(7.4, (23 - gap * (n - 1)) / n);
-    const x0 = -((w + gap) * (n - 1)) / 2;
-    specs.forEach((s, i) => this.addButton(g, s.name, s.text, x0 + i * (w + gap), y, w, BH, s.run, cap));
-    g.enabled = false;
-  }
+  /** The Options button (top middle) and the option bubbles that fan out under it. */
+  private buildKnob(): void {
+    const root = child(this.hud, "KnobRoot");
+    setLocal(root, this.knobX, this.knobY, 0.3);
+    glass(root, "KnobOuter", R_OUT * 2, R_OUT * 2, { radius: R_OUT, rim: 0.12, tint: new vec4(0.6, 0.64, 0.7, 0.2) });
+    this.knobInner = glass(root, "Knob", R_IN * 2, R_IN * 2, { radius: R_IN, rim: 0.16, tint: FROST });
+    setLocal(this.knobInner.obj, 0, 0, 0.06);
+    this.knobIcon = this.T(this.knobInner.obj, "KnobIcon", "•••", 0.6, { boxW: 3, color: MINT });
+    setLocal(this.knobIcon.getSceneObject(), 0, 0.45, 0.1);
+    this.knobLabel = this.T(this.knobInner.obj, "KnobLabel", "Options", 0.42, { boxW: 3.1, boxH: 1.2, wrap: true });
+    setLocal(this.knobLabel.getSceneObject(), 0, -0.5, 0.1);
+    const hint = this.T(this.hud, "KnobHint", "Point to highlight · pinch to open", 0.3, { boxW: 9, color: SOFT });
+    setLocal(hint.getSceneObject(), this.knobX, this.knobY - R_OUT - 0.5, 0.3);
+    this.knobHint = hint.getSceneObject();
 
-  private addButton(group: SceneObject, name: string, text: string, x: number, y: number, w: number, h: number, onPress: () => void, cap: number): void {
-    const g = glass(group, name, w, h, { radius: h / 2 });
-    setLocal(g.obj, x, y, 0);
-    const fillObj = child(g.obj, name + "_Fill");
-    const fill = fillObj.createComponent(RoundedRectangle.getTypeName()) as RoundedRectangle;
-    fill.size = new vec2(w, h);
-    fill.cornerRadius = h / 2;
-    fill.border = false;
-    fill.backgroundColor = additive(withAlpha(MINT, 0.45));
-    fillObj.enabled = false;
-    const t = label(g.obj, name + "Label", text, cap, { boxW: w - 0.4 });
-    setLocal(t.getSceneObject(), 0, 0, 0.1);
-    const b: HudButton = { name, g, text: t, x, y, w, h, onPress, flash: 0, fill, fillObj, group };
-    this.buttons.push(b);
-    this.btn[name] = b;
+    // Option bubbles (placed when the fan opens), drawn over everything else.
+    this.menuRoot = child(this.hud, "OptionsRing");
+    for (let i = 0; i < MAX_BUBBLES; i++) {
+      const g = glass(this.menuRoot, "Option" + i, BUB_R * 2, BUB_R * 2, { radius: BUB_R, rim: 0.14, tint: new vec4(0.45, 0.5, 0.56, 0.45) });
+      const icon = this.T(g.obj, "OptionIcon" + i, "", 0.5, { boxW: 2.2, color: MINT });
+      setLocal(icon.getSceneObject(), 0, 0.42, 0.1);
+      const lbl = this.T(g.obj, "OptionLabel" + i, "", 0.3, { boxW: 2.2, boxH: 0.9, wrap: true });
+      setLocal(lbl.getSceneObject(), 0, -0.38, 0.1);
+      g.obj.enabled = false;
+      this.bubbles.push({ g, icon, label: lbl, x: 0, y: 0, opt: null });
+    }
   }
 
   private cycleTextSize(): void {
     this.textSize = (this.textSize + 1) % this.TEXT_SIZES.length;
-    const ts = this.TEXT_SIZES[this.textSize];
-    setTextScale(ts.scale);
-    this.btn.TextSizeButton.text.text = `Text: ${ts.label}`;
+    setTextScale(this.TEXT_SIZES[this.textSize].scale);
   }
 
   /** Sets text only when it changed (text layout is not free). */
@@ -907,6 +1743,10 @@ export class SignCheckController extends BaseScriptComponent {
       this.textCache.set(t, s);
     }
     if (color) t.textFill.color = color;
+  }
+
+  private show(o: SceneObject, on: boolean): void {
+    if (o.enabled !== on) o.enabled = on;
   }
 
   // ───────── render ─────────
@@ -928,176 +1768,611 @@ export class SignCheckController extends BaseScriptComponent {
   }
 
   private render(): void {
-    const s = this.snap;
     const screen = this.screenFor();
+    // Your turn: a spelled word is finished once the ✓ has shown, so you're back to listening.
+    const gd = this.guide;
+    if (screen === "you" && gd && !gd.done && !gd.onSign && this.state && this.state.done && this.celebrate <= 0) gd.done = true;
     if (screen !== this.screen) {
       print(`[Closer] screen: ${this.screen} → ${screen}`);
       this.screen = screen;
     }
-    const show: Record<string, boolean> = {
-      Idle: screen === "idle",
-      Consent: screen === "consent",
-      Session: screen === "you" || screen === "them",
-      You: screen === "you",
-      Them: screen === "them",
-      Paused: screen === "paused",
-      Stopped: screen === "stopped",
-      Practice: screen === "practice",
-    };
-    for (const k of Object.keys(this.groups)) if (this.groups[k].enabled !== show[k]) this.groups[k].enabled = show[k];
-    const info = screen === "idle" || screen === "consent" || screen === "paused" || screen === "stopped";
-    this.infoPanel.obj.enabled = info;
-    this.cardPanel.obj.enabled = screen === "you";
-    this.spellPanel.obj.enabled = screen === "them";
-    this.practiceRoot.enabled = screen === "practice";
-
-    // Status line.
-    let status: string;
-    if (screen === "practice") status = "PRACTICE · checks your own hand · nothing is recorded";
-    else if (s.phase === "active")
-      status =
-        `${s.turn === "wearer" ? "YOUR TURN" : "THEIR TURN"} · CAMERA: ${s.capture.camera ? "reading hands" : "off"} · ` +
-        `SPEECH: ${this.speechLabel()} · nothing saved`;
-    else if (s.phase === "paused") status = "PAUSED · camera off · speech off · nothing saved";
-    else status = "ASL only · nothing is recorded · live hand reading on this camera (not yet on Specs)";
-    this.put(this.statusText, status);
-
-    if (info) this.renderInfo(screen);
-    if (screen === "you") this.renderCard();
-    if (screen === "them") this.renderSpell();
-    if (screen === "practice") this.renderPractice();
-
-    // Session buttons with changing labels.
-    if (show.Session) {
-      this.put(this.btn.TurnButton.text, s.mode === "speech_to_sign" ? "Their turn ▶" : "◀ Your turn");
-      const last = s.thread.length ? s.thread[s.thread.length - 1] : null;
-      this.put(this.btn.PinButton.text, last && last.pinned ? "Unpin" : "Pin");
+    const letters = !!this.guide && !this.guide.onSign && !!this.state && (screen === "you" || screen === "practice");
+    this.show(this.letterRoot, letters);
+    this.show(this.signRoot, !letters);
+    this.show(this.logo, screen === "idle");
+    if (letters) this.renderLetters();
+    else if (screen === "you") this.renderSign();
+    else this.renderInfo(screen);
+    this.renderStatus(screen);
+    this.renderStep(screen);
+    // While a step is up, the bottom pane says everything: no instruction pane, no expand button.
+    const collapsible = (screen === "you" || screen === "them" || screen === "practice") && !this.stepOn;
+    const g0 = this.guide;
+    // Something heard waits for a yes: keep the view clear around the confirm buttons.
+    const waiting = !!this.heard && screen === "you" && !(g0 && !g0.done);
+    const open = !this.stepOn && !waiting && (!collapsible || this.detailsOpen);
+    this.show(this.guidePanelObj, open);
+    this.show(this.expandBtn.obj, collapsible);
+    if (collapsible) {
+      const what = screen === "them" ? "tips" : "how to sign it";
+      this.put(this.expandLabel, this.detailsOpen ? "▼ Hide" : this.hover === "expand" ? "Pinch to expand" : `▲ Show ${what}`);
     }
-    if (show.You) this.put(this.btn.ContextButton.text, this.contextAction().text);
-    if (show.Practice) this.btn.WordButton.g.obj.enabled = !!this.practice && this.practice.free;
-
-    // Notice + thread, under whichever panel is showing.
-    const session = screen === "you" || screen === "them";
-    this.noticePill.obj.enabled = session;
-    this.threadText.getSceneObject().enabled = session && s.thread.length > 0;
-    if (session) {
-      const panel = screen === "you" ? this.cardPanel : this.spellPanel;
-      const py = panel.obj.getTransform().getLocalPosition().y - panel.h / 2 - 1.25;
-      setLocal(this.noticePill.obj, 0, py, 0);
-      setLocal(this.threadText.getSceneObject(), 0, py - 1.45, 0.1);
-      const n = this.noticeFor(screen);
-      this.put(this.noticeText, n.text, n.warn ? AMBER : TEXT);
-      const items = s.thread.slice(-3).map((t) => `${t.who === "wearer" ? "You" : "Them"}: ${t.text}${t.pinned ? " (pinned)" : ""}`);
-      this.put(this.threadText, "Conversation · " + items.join("  ·  "));
+    setLocal(this.pop.obj, 0, open ? this.popHighY : this.popLowY, 0.3);
+    // Your turn and nothing to sign right now: listen, with a live caption and waveform.
+    const g = this.guide;
+    this.voiceOn = screen === "you" && !(g && !g.done);
+    this.show(this.voice.obj, this.voiceOn);
+    if (this.voiceOn) {
+      this.voiceY = open ? this.voiceHighY : this.voiceLowY;
+      setLocal(this.voice.obj, 0, this.voiceY, 0.3);
+      this.renderVoiceText();
+      for (const b of this.heardBtns) {
+        this.show(b.obj, waiting);
+        if (waiting) b.obj.getTransform().setLocalScale(this.hover === b.key ? new vec3(1.08, 1.08, 1) : vec3.one());
+      }
     }
+    this.renderPopup(screen);
   }
 
-  private speechLabel(): string {
-    if (this.snap.turn !== "wearer") return "off on their turn";
-    if (this.speech === "listening") return "listening";
-    if (this.speech === "unavailable") return `unavailable (${this.speechWhy}), use the phrase buttons`;
-    return "off";
-  }
-
-  private noticeFor(screen: Screen): { text: string; warn: boolean } {
+  private renderVoiceText(): void {
     const s = this.snap;
-    if (s.notice) return { text: s.notice, warn: s.status === "unclear" || /unclear|small|hidden|out of view/i.test(s.notice) };
-    if (screen === "you") {
-      const last = s.thread.length ? s.thread[s.thread.length - 1] : null;
-      if (last && last.who === "partner") return { text: `They spelled ${last.text} (confirmed). Sign it back, or pick what to say next.`, warn: false };
-      if (s.transcript && !s.transcript.isFinal) return { text: `Hearing: "${s.transcript.text}"…`, warn: false };
-      if (s.card) return { text: "Sign it to them. Then pinch Their turn so they can answer.", warn: false };
-      if (this.speech === "listening") return { text: 'Say it out loud, e.g. "Thank you" or "My name is Rafi". Or pick a phrase.', warn: false };
-      return { text: `Speech is unavailable (${this.speechWhy}). Pick a phrase button instead.`, warn: true };
+    const listening = this.speech === "listening";
+    const now = getTime();
+    const h = this.heard;
+    const talking = !!this.partialText && now - this.partialAt < 2.5 && (!h || this.partialAt > h.at);
+    if (h && !talking) {
+      this.put(this.voiceTag, h.conf < 0.5 ? "● HEARD (not sure) · is this right?" : "● HEARD · is this right?", AMBER);
+      this.put(this.voiceCaption, `"${h.text}"  ·  pinch ✓ Sign it, or say it again`, TEXT);
+      return;
     }
-    switch (s.spell.state) {
-      case "no_hand":
-        return { text: "Ask them to fingerspell toward your camera, one letter at a time.", warn: false };
-      case "unclear":
-        return { text: "Unclear — please repeat", warn: true };
-      default:
-        return { text: s.spell.letters.length ? "Reading… check the letters, then ✓ Confirm." : "Reading… hold each letter steady for a moment.", warn: false };
+    this.put(this.voiceTag, listening ? "● LISTENING · say what you want to sign" : this.speech === "starting" ? "○ STARTING THE MIC…" : "○ MIC OFF", listening ? MINT : AMBER);
+    const last = s.thread.length ? s.thread[s.thread.length - 1] : null;
+    if (talking) this.put(this.voiceCaption, `"${this.partialText}…"`, TEXT);
+    else if (this.speech === "unavailable") this.put(this.voiceCaption, `Speech unavailable: ${this.speechWhy || "not started"}`, AMBER);
+    else if (last && last.who === "partner" && getTime() - this.popAt < POP_S * 2) this.put(this.voiceCaption, `They said: ${last.text}`, AMBER);
+    else if (last && last.who === "wearer" && getTime() - this.popAt < POP_S) this.put(this.voiceCaption, `You said: ${last.text}`, SOFT);
+    else this.put(this.voiceCaption, "Say it out loud…", SOFT);
+  }
+
+  /** Scroll the waveform: mic levels from the laptop recognizer, or a gentle pulse when there are none. */
+  private renderWave(dt: number): void {
+    if (!this.voiceOn) {
+      this.levelQueue = [];
+      return;
+    }
+    this.waveT += dt;
+    let stepped = false;
+    while (this.waveT >= WAVE_STEP_S) {
+      this.waveT -= WAVE_STEP_S;
+      stepped = true;
+      let v: number;
+      if (this.levelQueue.length) v = this.levelQueue.shift()!;
+      else if (this.speech === "listening" && !this.useLaptopSpeech) v = getTime() - this.lastPartialAt < 0.6 ? 20 + Math.random() * 35 : 2 + Math.random() * 4;
+      else v = this.wave[this.wave.length - 1] * 0.55; // between samples: ease down
+      if (this.speech !== "listening") v = 0;
+      this.wave.shift();
+      this.wave.push(v);
+    }
+    if (!stepped) return;
+    for (let i = 0; i < WAVE_BARS; i++) {
+      const h = 0.15 + Math.min(1, this.wave[i] / 25) * 1.5;
+      const r = this.voiceBars[i];
+      r.size = new vec2(r.size.x, h);
+    }
+  }
+
+  // ───────── ghost hand + calibration ─────────
+
+  /** Your hand's 21 points on the HUD, which hand it looks like, and how far it is from the camera. */
+  private readMine(h: HandJoints | null): void {
+    if (!h) {
+      this.mine = null;
+      return;
+    }
+    const all = [h.wrist, ...h.thumb, ...h.index, ...h.middle, ...h.ring, ...h.pinky];
+    this.mine = all.map((p) => {
+      const v = this.toHud(p);
+      return { x: v.x, y: v.y };
+    });
+    const m = this.mine;
+    const up = { x: m[J.middle].x - m[J.wrist].x, y: m[J.middle].y - m[J.wrist].y };
+    const across = (m[J.index].x - m[J.pinky].x) * up.y - (m[J.index].y - m[J.pinky].y) * up.x;
+    this.mirrorHand = across < 0; // index on the left of the hand: draw the ghost mirrored
+    const cam = this.camera.getTransform().getWorldPosition();
+    this.handDist = cam.distance(new vec3(h.wrist.x, h.wrist.y, h.wrist.z));
+  }
+
+  private loadCalibration(): void {
+    try {
+      const st = global.persistentStorageSystem.store;
+      if (st.has("closer.cal.s")) {
+        this.cal = { d0: st.getFloat("closer.cal.d0"), x: st.getFloat("closer.cal.x"), y: st.getFloat("closer.cal.y"), s: st.getFloat("closer.cal.s") };
+        print(`[SignCheck] hand calibration loaded: ${this.cal.d0.toFixed(0)} cm`);
+      }
+    } catch (e) {
+      print(`[SignCheck] no saved calibration: ${e}`);
+    }
+  }
+
+  private saveCalibration(): void {
+    if (!this.cal) return;
+    try {
+      const st = global.persistentStorageSystem.store;
+      st.putFloat("closer.cal.d0", this.cal.d0);
+      st.putFloat("closer.cal.x", this.cal.x);
+      st.putFloat("closer.cal.y", this.cal.y);
+      st.putFloat("closer.cal.s", this.cal.s);
+    } catch (e) {
+      print(`[SignCheck] calibration not saved: ${e}`);
+    }
+  }
+
+  /** Test hook: use a fixed calibration (not saved), so tests don't depend on a real hand. */
+  setTestCalibration(): void {
+    this.cal = { d0: 40, x: GHOST_DEFAULT.x, y: GHOST_DEFAULT.y, s: GHOST_DEFAULT.s };
+  }
+
+  /** Start calibrating again (Options → Calibrate hand). */
+  recalibrate(): void {
+    this.cal = null;
+    this.calHold = 0;
+    this.calPrev = null;
+    print("[SignCheck] calibrate: hold an open hand still where you like to sign");
+  }
+
+  /** Which handshape the ghost shows now ("" = none). */
+  private ghostTarget(): string {
+    const screen = this.screenFor();
+    if (screen !== "you" && screen !== "practice") return "";
+    const g = this.guide;
+    if (!g || g.done) return "";
+    if (!g.onSign && this.state && !this.state.done) return this.state.target;
+    if (g.onSign && g.sign && g.sign.pic) return g.sign.pic;
+    return "";
+  }
+
+  private updateGhost(dt: number): void {
+    const target = this.ghostTarget();
+    this.calibrating = !!target && !this.cal;
+    const on = !!target;
+    this.ghost.show(on);
+    if (!on) {
+      this.ghostInfo = null;
+      return;
+    }
+    const m = this.mine;
+    const f = this.features;
+
+    // Calibration: an open hand held still for a moment sets where and how far you sign.
+    if (this.calibrating) {
+      const open = !!f && (["index", "middle", "ring", "pinky"] as const).every((k) => f.state[k] === "extended");
+      if (m && open) {
+        const w = m[J.wrist];
+        const palm = Math.hypot(m[J.index].x - m[J.pinky].x, m[J.index].y - m[J.pinky].y);
+        const moved = this.calPrev ? Math.hypot(w.x - this.calPrev.x, w.y - this.calPrev.y) : 0;
+        this.calPrev = { x: w.x, y: w.y };
+        this.calHold = moved < Math.max(0.12, palm * 0.08) ? this.calHold + dt : Math.max(0, this.calHold - dt * 2);
+        if (this.calHold >= CAL_HOLD_S) {
+          this.cal = { d0: this.handDist, x: w.x, y: w.y, s: Math.max(1.2, palm) };
+          this.calibrating = false;
+          this.saveCalibration();
+          this.play(SFX.word_confirmed);
+          print(`[SignCheck] hand calibrated: ${this.handDist.toFixed(0)} cm from the camera, palm ${palm.toFixed(2)} units at (${w.x.toFixed(1)}, ${w.y.toFixed(1)})`);
+        }
+      } else this.calHold = Math.max(0, this.calHold - dt);
+    }
+
+    const where = this.cal || { d0: 0, ...GHOST_DEFAULT };
+    const letter = this.calibrating ? "" : target;
+    const pose = ghostPose(letter);
+    const pts = placePose(pose.pts, { x: where.x, y: where.y }, where.s, this.mirrorHand, pose.turn);
+
+    // Each fingertip ring: lit when the checker says that part is right.
+    const tipOk: (boolean | null)[] = [null, null, null, null, null];
+    if (f) {
+      if (this.calibrating) (["index", "middle", "ring", "pinky"] as const).forEach((k, i) => (tipOk[i + 1] = f.state[k] === "extended"));
+      else {
+        const r = checkLetter(f, letter);
+        TIP_PARTS.forEach((part, i) => {
+          const c = r.checks.find((x) => x.part === part);
+          tipOk[i] = c ? c.ok : null;
+        });
+      }
+    }
+    this.ghost.setGhost(pts, tipOk, Math.max(0.08, where.s * 0.05));
+    this.ghost.setMine(m, tipOk);
+
+    // Where to move: toward the outline, and closer / back to your calibrated distance (shown in the step pane).
+    const moves: string[] = [];
+    if (m && !this.calibrating) {
+      const w = m[J.wrist];
+      const dx = (w.x - where.x) / where.s,
+        dy = (w.y - where.y) / where.s;
+      if (dx < -0.6) moves.push("right →");
+      else if (dx > 0.6) moves.push("← left");
+      if (dy < -0.6) moves.push("up ↑");
+      else if (dy > 0.6) moves.push("down ↓");
+      const ratio = this.cal && this.cal.d0 > 0 ? this.handDist / this.cal.d0 : 1;
+      if (ratio > 1.18) moves.push("closer");
+      else if (ratio < 0.85) moves.push("back");
+    }
+    this.ghostInfo = {
+      calibrating: this.calibrating,
+      calPct: Math.round((100 * this.calHold) / CAL_HOLD_S),
+      hand: !!m,
+      moves,
+      allOk: tipOk.every((x) => x !== false),
+    };
+  }
+
+  /** Signing right now: only the short voice commands count, so talk or room noise can't replace the sign. */
+  private signingNow(): boolean {
+    const g = this.guide;
+    return this.screenFor() === "you" && !!g && !g.done && (g.onSign || (!!this.state && !this.state.done));
+  }
+
+  /**
+   * A final utterance. Controls ("next", "finish", "sign it"…) act at once; anything else on your
+   * turn waits as "Heard: …" until you confirm it, so nothing is signed that you didn't mean.
+   */
+  private heardFinal(text: string, conf = 1): void {
+    const t = norm(text);
+    if (!t) return;
+    this.partialText = "";
+    const onYou = this.screenFor() === "you";
+    if (onYou && VOICE_CONFIRM.indexOf(t) !== -1) {
+      if (this.heard) this.confirmHeard("voice");
+      return;
+    }
+    if (onYou && VOICE_REDO.indexOf(t) !== -1 && this.heard) {
+      this.clearHeard("voice");
+      return;
+    }
+    if (VOICE_NEXT.indexOf(t) !== -1 || VOICE_TURN.indexOf(t) !== -1) {
+      if (conf < 0.5) {
+        print(`[Closer] unsure command ignored: "${text}" (confidence ${conf.toFixed(2)})`);
+        return;
+      }
+      if (this.voiceCommand(text)) return;
+    }
+    if (this.signingNow()) {
+      print(`[Closer] ignored while signing: "${text}" (say "next" or "finish")`);
+      return;
+    }
+    if (!onYou) {
+      this.convo.asr(text, true);
+      return;
+    }
+    this.heard = { text: text.trim(), conf, at: getTime() };
+    print(`[Closer] heard, waiting for confirm: "${this.heard.text}"`);
+    this.play(SFX.letter);
+    this.render();
+  }
+
+  /** Words as they are being said: shown live in the caption, never acted on. */
+  private heardPartial(text: string): void {
+    if (!text.trim() || this.signingNow()) return;
+    const t = norm(text);
+    if (VOICE_TURN.indexOf(t) !== -1 || VOICE_NEXT.indexOf(t) !== -1 || VOICE_CONFIRM.indexOf(t) !== -1 || VOICE_REDO.indexOf(t) !== -1) return;
+    this.partialText = text.trim();
+    this.partialAt = getTime();
+  }
+
+  /** Register what was heard: it becomes the sign / letters to make (Options → Sign it, pinch ✓, or say "sign it"). */
+  confirmHeard(how = "test"): void {
+    const h = this.heard;
+    if (!h) return;
+    this.heard = null;
+    this.partialText = "";
+    print(`[Closer] confirmed (${how}): "${h.text}"`);
+    this.convo.asr(h.text, true);
+    this.syncGuide();
+    this.render();
+  }
+
+  /** Drop what was heard and listen again. */
+  clearHeard(how = "test"): void {
+    if (!this.heard) return;
+    print(`[Closer] dropped (${how}): "${this.heard.text}"`);
+    this.heard = null;
+    this.render();
+  }
+
+  /** Test hook: the text waiting for confirmation, or "". */
+  heardText(): string {
+    return this.heard ? this.heard.text : "";
+  }
+
+  private onHeardBtn(c: vec2): "signit" | "again" | null {
+    if (!this.heard || !this.voice || !this.voice.obj.enabled) return null;
+    const y = this.voiceY + this.heardBtnY;
+    if (Math.abs(c.y - y) > HEARD_BTN_H / 2 + HOVER_PAD) return null;
+    for (const b of this.heardBtns) if (Math.abs(c.x - b.x) <= b.w / 2 + HOVER_PAD) return b.key;
+    return null;
+  }
+
+  /** Test hook / control: open or close the instruction pane. */
+  expandPanel(open: boolean): void {
+    this.detailsOpen = open;
+    print(`[SignCheck] instructions ${open ? "expanded" : "collapsed"}`);
+    this.render();
+  }
+
+  private onExpand(c: vec2): boolean {
+    return !!this.expandBtn && this.expandBtn.obj.enabled && Math.abs(c.x) <= EXP_W / 2 + HOVER_PAD && Math.abs(c.y - this.expandY) <= EXP_H / 2 + HOVER_PAD;
+  }
+
+  /** Header + rows (two columns) of the bottom panel. */
+  private panel(title: string, sub: string, rows: Row[], footer: string, badge = "", logo = false): void {
+    const IW = this.panelIW, x0 = -IW / 2;
+    const tl = logo ? x0 + 1.6 : x0;
+    setLocal(this.guideTitle.getSceneObject(), tl + (IW * 0.64) / 2, this.panelTop - 0.95, 0.1);
+    this.put(this.guideTitle, title);
+    this.put(this.guideBadge, badge);
+    this.put(this.guideSub, sub);
+    this.put(this.footer, footer, SOFT);
+    for (let i = 0; i < ROWS; i++) {
+      const r = this.rows[i];
+      const d = rows[i];
+      this.show(r.obj, !!d);
+      if (!d) continue;
+      setLocal(r.obj, x0 + (i % 2) * (IW / 2), this.panelTop - 3.55 - Math.floor(i / 2) * 1.55, 0);
+      const pic = d.pic && HAND_TEX[d.pic] ? d.pic : "";
+      this.show(r.picObj, !!pic);
+      if (pic && r.pic.texture !== HAND_TEX[pic]) r.pic.texture = HAND_TEX[pic];
+      this.put(r.glyph, pic ? "" : d.icon);
+      this.put(r.title, d.title);
+      this.put(r.text, d.text);
     }
   }
 
   private renderInfo(screen: Screen): void {
-    const T: Record<string, [string, string]> = {
-      idle: [
-        "Closer",
-        "A little closer to every conversation. You are hearing; your partner signs ASL. Closer shows a sign card for what you want to say, " +
-          "and reads their fingerspelled letters live from this camera. You confirm every word.\n" +
-          "ASL only · an aid for short exchanges, not an interpreter.",
-      ],
-      consent: [
-        "Before we start",
-        "While the session runs, the camera reads the hands in front of you. Nothing is recorded or saved, and nothing is sent anywhere. " +
-          "Tell your partner what Closer does before you begin. Stop clears everything at once.",
-      ],
-      paused: ["Paused", "Camera reading and speech are off. Resume to carry on, or Stop & clear to end and wipe the session."],
-      stopped: ["Stopped", "Session cleared: no letters, cards or conversation were kept. Start again whenever you like."],
-    };
-    const [title, body] = T[screen];
-    this.put(this.infoTitle, title);
-    this.put(this.infoBody, body);
+    const foot = "ASL only · An aid, not an interpreter.";
+    switch (screen) {
+      case "consent":
+        return this.panel(
+          "Before we start",
+          "While the session runs, the camera reads the hands in front of you.",
+          [
+            { icon: "✓", title: "Nothing saved", text: "Nothing is recorded, saved or sent anywhere." },
+            { icon: "“ ”", title: "Tell them first", text: "Tell your partner what Closer does." },
+            { icon: "■", title: "Stop clears all", text: "Stop wipes the whole session at once." },
+          ],
+          foot,
+        );
+      case "paused":
+        return this.panel(
+          "Paused",
+          "Camera reading and speech are off.",
+          [
+            { icon: "▶", title: "Resume", text: "Carry on where you left off." },
+            { icon: "■", title: "Stop & clear", text: "End and wipe the session." },
+          ],
+          foot,
+        );
+      case "stopped":
+        return this.panel(
+          "Stopped",
+          "Session cleared. No letters, cards or conversation were kept.",
+          [
+            { icon: "▶", title: "Start again", text: "Begin a new conversation." },
+            { icon: "Aa", title: "Practise", text: "Practise fingerspelling on your own hand." },
+          ],
+          foot,
+        );
+      case "them":
+        return this.panel(
+          "Their turn",
+          "Watch their hands. Their letters pop up above this panel.",
+          [
+            { icon: "Aa", title: "Hold it steady", text: "A letter counts once it is held for a moment." },
+            { icon: "?", title: "No guessing", text: "Unsure? It shows ? and asks again." },
+            { icon: "✓", title: "Confirm", text: "Pinch Options, then pinch Confirm." },
+          ],
+          `Readable now: ${SUPPORTED_HANDSHAPES.join(" ")}`,
+        );
+      default:
+        return this.panel(
+          "Closer",
+          "Real-time ASL help, for closer conversations.",
+          [
+            { icon: "“ ”", title: "Speak", text: "Say it, or pick a phrase in Options." },
+            { icon: "Aa", title: "Sign", text: "This panel shows how: a whole sign, or one letter at a time." },
+            { icon: "✓", title: "Confirm", text: "Their fingerspelling pops up above this panel. Check every word." },
+          ],
+          foot,
+          "",
+          true,
+        );
+    }
   }
 
-  private renderCard(): void {
+  /** Your turn: a whole-word sign, or a prompt when there is nothing to sign yet. */
+  private renderSign(): void {
+    const g = this.guide;
     const c = this.snap.card;
-    let english = "", gloss = "", badge = "", foot = "", caption = "YOUR TURN · SIGN THIS";
-    const params: string[] = ["", "", "", "", ""];
-    let spellWord = "";
-    if (!c) {
-      caption = "YOUR TURN";
-      english = "What do you want to say?";
-      gloss = this.speech === "listening" ? "Just say it — or pick a phrase button above." : "Pick a phrase button above.";
-    } else if (c.kind === "phrase") {
-      english = capFirst(c.card.english) + (c.name ? " " + c.name.toUpperCase() : "");
-      gloss = "ASL gloss: " + c.card.gloss;
-      const p = c.card.parameters;
-      params[0] = "Hand: " + p.handshape.label;
-      params[1] = "Where: " + p.location.label;
-      params[2] = "Move: " + p.movement.label;
-      params[3] = "Palm: " + p.palm.label;
-      params[4] = "Face: " + p.face.label;
-      badge = c.unreviewed ? "UNREVIEWED DRAFT · awaiting Deaf review" : "Reviewed";
-      if (c.name) spellWord = c.name.toUpperCase();
-      else foot = "Reference clip pending review. Follow the five parts above.";
-    } else if (c.kind === "fingerspell") {
-      english = "Fingerspell " + c.word.toUpperCase();
-      gloss = c.reason === "name" ? "Names are fingerspelled, one letter at a time." : "No reviewed sign: fingerspell it.";
-      spellWord = c.word.toUpperCase();
-    } else if (c.kind === "ambiguous") {
-      english = "Which did you mean?";
-      gloss = c.options.map((o) => o.english).join("  ·  ");
-    } else {
-      english = `"${c.text}"`;
-      gloss = "No reviewed sign for that yet: pick a phrase, or fingerspell a word.";
+    if (g && g.sign && g.done) {
+      return this.panel(
+        `✓ You signed ${g.sign.english}`,
+        "Say something else, or hand over: say \"finish\" or Options → Their turn.",
+        [],
+        "Their turn: they sign, their letters pop up here.",
+      );
     }
-    if (this.snap.stale) badge = "OUT OF DATE (connection lost)";
-    // Spec §03.1: show the recognized English before (and with) the card.
-    const tr = this.snap.transcript;
-    if (c && tr && tr.isFinal && c.kind === "phrase") caption = `YOU SAID: "${tr.text}"`.slice(0, 60);
-    this.put(this.cardCaption, caption);
-    this.put(this.cardBadge, badge);
-    this.put(this.cardEnglish, english);
-    this.put(this.cardGloss, gloss);
-    for (let i = 0; i < 5; i++) this.put(this.cardParams[i], params[i]);
-    this.put(this.cardFoot, spellWord ? "" : foot);
-    const letters = spellWord.replace(/[^A-Z]/g, "").slice(0, NAME_SLOTS).split("");
-    for (let i = 0; i < NAME_SLOTS; i++) {
-      const slot = this.nameImgs[i];
-      const ch = letters[i];
-      slot.obj.enabled = !!ch;
-      if (!ch) continue;
-      setLocal(slot.obj, (i - (letters.length - 1) / 2) * 2.5, NAME_ROW_Y, 0.08);
-      const tex = HAND_TEX[ch];
-      slot.imgObj.enabled = !!tex;
-      if (tex && slot.img.texture !== tex) slot.img.texture = tex;
-      this.put(slot.letter, ch);
+    if (g && g.sign) {
+      const sg = g.sign;
+      const rows: Row[] = sg.params.map((p, i) => ({ icon: p.title.charAt(0), title: p.title, text: p.text, pic: i === 0 ? sg.pic : "" }));
+      const foot = g.word
+        ? `Then spell ${g.word} below, letter by letter: say "next" or Options → Next`
+        : `Signed it? Say "next" or Options → Done signing`;
+      return this.panel(`Sign: ${sg.english}`, `${sg.gloss} · one whole sign`, rows, foot, this.snap.stale ? "OUT OF DATE (connection lost)" : sg.badge);
     }
+    if (c && c.kind === "ambiguous") return this.panel("Which did you mean?", c.options.map((o) => capFirst(o.english)).join("  ·  "), [], "Say it again, or choose a phrase.");
+    if (c && c.kind === "unmatched") {
+      const sub = c.candidates.length
+        ? `No whole sign in the bank: fingerspell it. Options → Fingerspell ${c.candidates.map((w) => w.toUpperCase()).join(" / ")}.`
+        : "Choose a phrase, or say it another way.";
+      return this.panel(`No sign for "${c.text}" yet`, sub, [], "Only reviewed-draft signs are shown.");
+    }
+    return this.panel(
+      "What do you want to say?",
+      this.speech === "listening" ? "Just say it, or pick a phrase in Options." : "Pick a phrase in Options.",
+      [
+        { icon: "“ ”", title: "Whole words", text: "Words with a sign show as one sign, with its parts." },
+        { icon: "Aa", title: "Names", text: "Names are fingerspelled, one letter at a time." },
+      ],
+      "ASL only · An aid, not an interpreter.",
+    );
   }
 
-  private renderSpell(): void {
+  /** One letter at a time: the word, the current letter and its picture, the checker. */
+  private renderLetters(): void {
+    const s = this.state;
+    const g = this.guide;
+    if (!s || !g) return;
+    const free = !!this.practice;
+    const title = this.echo ? `Sign ${s.word} back` : free ? `Practise ${s.word}` : `Fingerspell ${s.word}`;
+    const sub = g.sign ? "Step 2: after the sign, spell the name, one letter at a time." : "One letter at a time. Hold each one steady; I check your hand.";
+    setLocal(this.guideTitle.getSceneObject(), -this.panelIW / 2 + (this.panelIW * 0.64) / 2, this.panelTop - 0.95, 0.1);
+    this.put(this.guideTitle, title);
+    this.put(this.guideBadge, "");
+    this.put(this.guideSub, sub);
+
+    const n = Math.min(WORD_SLOTS, s.word.length);
+    const midY = (this.panelTop - 2.6 + (-this.panelTop + 1.15)) / 2;
+    for (let i = 0; i < WORD_SLOTS; i++) {
+      const t = this.wordLetters[i];
+      if (i >= n) {
+        this.put(t, "");
+        continue;
+      }
+      setLocal(t.getSceneObject(), this.wordX + i * 0.95, midY + 1.65, 0.1);
+      this.put(t, s.word[i], i < s.index ? MINT : i === s.index ? TEXT : FAINT);
+    }
+
+    let pic = "";
+    if (s.done) {
+      this.put(this.bigLetter, "✓", MINT);
+      this.put(this.howText, `You spelled ${s.word}!`);
+      this.put(this.tipText, free ? "Well done. Next word, or Again (in Options)." : "Well done. Their turn next? (Options)", MINT);
+      for (const c of this.checkTexts) this.put(c, "");
+      this.holdBarObj.enabled = false;
+    } else {
+      pic = HAND_TEX[s.target] ? s.target : "";
+      this.put(this.bigLetter, s.target, this.celebrate > 0 ? MINT : TEXT);
+      this.put(this.howText, s.how || `No checker for ${s.target} yet.`);
+      const checks = s.result ? s.result.checks : [];
+      for (let i = 0; i < this.checkTexts.length; i++) {
+        const c = checks[i];
+        const t = this.checkTexts[i];
+        if (!c || !s.handSeen) this.put(t, c ? `${c.part} ·` : "", FAINT);
+        else this.put(t, `${c.part} ${c.ok ? "✓" : "✗"}`, c.ok ? MINT : RED);
+      }
+      const tip = /^No checker/.test(s.tip) ? `No checker for ${s.target} yet: Options → Skip letter` : s.tip;
+      this.put(this.tipText, this.celebrate > 0 ? "✓ Nice!" : tip, this.celebrate > 0 || (s.result && s.result.ok) ? MINT : AMBER);
+      this.holdBarObj.enabled = s.hold > 0;
+      const w = Math.max(0.3, 3.0 * s.hold);
+      this.holdBar.size = new vec2(w, 0.3);
+      setLocal(this.holdBarObj, this.holdX - 1.5 + w / 2, this.holdY, 0.07);
+    }
+    if (pic !== this.picShown) {
+      this.picShown = pic;
+      this.letterPicObj.enabled = !!pic;
+      if (pic) this.letterPic.texture = HAND_TEX[pic];
+    }
+
+    let see: string;
+    if (!this.features) see = "No hand yet · hold it up in front of you";
+    else if (this.seen) see = `I see: ${this.seen}`;
+    else {
+      const up = FINGER_NAMES.filter((f) => this.features!.state[f] === "extended").length;
+      see = `I see a hand · ${up} finger${up === 1 ? "" : "s"} up`;
+    }
+    this.put(this.footer, see, SOFT);
+  }
+
+  /** Top corners: status and conversation on the left, what to do now on the right. */
+  private renderStatus(screen: Screen): void {
+    const s = this.snap;
+    let status: string, warn = false;
+    if (screen === "practice") status = "PRACTICE · checks your own hand · nothing recorded";
+    else if (s.phase === "active") {
+      status = `${s.turn === "wearer" ? "YOUR TURN" : "THEIR TURN"} · camera ${s.capture.camera ? "reading hands" : "off"} · speech ${this.speechLabel()} · nothing saved`;
+      if (s.turn === "wearer" && this.speech === "unavailable") {
+        status = `YOUR TURN · speech unavailable: ${this.speechWhy || "not started"} · pick a phrase in Options`;
+        warn = true;
+      }
+    } else if (s.phase === "paused") status = "PAUSED · camera off · speech off · nothing saved";
+    else status = "ASL only · nothing recorded";
+    this.put(this.statusText, status, warn ? AMBER : SOFT);
+
+    const session = screen === "you" || screen === "them";
+    this.show(this.threadText.getSceneObject(), session && s.thread.length > 0);
+    if (session) {
+      const items = s.thread.slice(-3).map((t) => `${t.who === "wearer" ? "You" : "Them"}: ${t.text}${t.pinned ? " (pinned)" : ""}`);
+      this.put(this.threadText, "Conversation · " + items.join("  ·  "));
+    }
+
+    let notice = "", nwarn = false;
+    if (session) {
+      const n = this.noticeFor(screen);
+      notice = n.text;
+      nwarn = n.warn;
+    } else if (screen === "idle") notice = "Pinch Options to start";
+    else if (screen === "consent") notice = "Tell your partner what Closer does, then choose I agree in Options";
+    else if (screen === "paused") notice = "Options → Resume";
+    else if (screen === "stopped") notice = "Options → Start again";
+    this.put(this.noticeText, notice, nwarn ? AMBER : TEXT);
+  }
+
+  /**
+   * Pop-up over the panel: what someone is saying. Their letters stay up for the
+   * whole of their turn; anything said (your speech, a phrase, their confirmed
+   * word) pops up when it changes and fades after a few seconds.
+   */
+  private renderPopup(screen: Screen): void {
+    const s = this.snap;
+    const now = getTime();
+    let kind: "" | "you" | "them" | "letters" = "", tag = "", text = "";
+    if (screen === "them") {
+      kind = "letters";
+      tag = "THEY ARE SPELLING";
+    } else if (screen === "you") {
+      const tr = s.transcript;
+      const last = s.thread.length ? s.thread[s.thread.length - 1] : null;
+      if (tr && !tr.isFinal && tr.text.trim()) {
+        kind = "you";
+        tag = "YOU ARE SAYING";
+        text = `"${tr.text}…"`;
+      } else if (last) {
+        kind = last.who === "partner" ? "them" : "you";
+        tag = last.who === "partner" ? "THEY SAID" : "YOU SAID";
+        text = last.text;
+      }
+    }
+    const key = `${kind}|${text}|${s.thread.length}`;
+    if (key !== this.popKey) {
+      this.popKey = key;
+      this.popAt = now;
+    }
+    const age = now - this.popAt;
+    // The step pane says everything while you sign: no pop-up over the hand outline.
+    const visible = !this.voiceOn && !this.stepOn && (kind === "letters" || (kind !== "" && age < POP_S));
+    this.show(this.pop.obj, visible);
+    if (!visible) return;
+    const sc = kind === "letters" ? 1 : Math.min(1, 0.85 + age * 1.5); // a quick pop in
+    this.pop.obj.getTransform().setLocalScale(new vec3(sc, sc, sc));
+    this.put(this.popTag, tag, kind === "you" ? MINT : AMBER);
+    this.show(this.spellRoot, kind === "letters");
+    this.show(this.popText.getSceneObject(), kind !== "letters");
+    if (kind === "letters") {
+      this.renderTiles();
+      const raw = this.feed.raw;
+      this.put(this.seeingText, !this.features ? "No hand in view" : raw ? `Seeing ${raw}…` : "Seeing a hand");
+    } else this.put(this.popText, text, TEXT);
+  }
+
+  private renderTiles(): void {
     const sp = this.snap.spell;
     const letters = sp.letters.slice(-MAX_TILES);
     const unclear = sp.state === "unclear";
@@ -1106,68 +2381,66 @@ export class SignCheckController extends BaseScriptComponent {
       const l = letters[i];
       if (l) {
         this.put(t.letter, l.char === " " ? "␣" : l.char, TEXT);
-        this.put(t.conf, l.char === " " ? "space" : `${Math.round(l.confidence * 100)}% steady`);
+        this.put(t.conf, l.char === " " ? "space" : `${Math.round(l.confidence * 100)}%`);
       } else if (i === letters.length && unclear) {
         this.put(t.letter, "?", AMBER);
         this.put(t.conf, "unclear");
       } else if (i === letters.length) {
-        this.put(t.letter, "_", withAlpha(GREY, 0.5));
+        this.put(t.letter, "_", FAINT);
         this.put(t.conf, "");
       } else {
         this.put(t.letter, "");
         this.put(t.conf, "");
       }
     }
-    const raw = this.feed.raw;
-    this.put(this.seeingText, !this.features ? "No hand in view" : raw ? `Seeing: ${raw} (not yet counted)` : "Seeing a hand · no letter yet");
   }
 
-  private renderPractice(): void {
-    const s = this.state;
-    if (!s || !this.practice) return;
-    for (let i = 0; i < this.wordLetters.length; i++) {
-      const t = this.wordLetters[i];
-      this.put(t, s.word[i] || "", i < s.index ? MINT : i === s.index ? TEXT : withAlpha(GREY, 0.55));
-    }
-    if (this.practice.free) this.put(this.btn.WordButton.text, `Word: ${PRACTICE_WORDS[(this.freeWordIndex + 1) % PRACTICE_WORDS.length]}`);
+  /** Options button (highlight on point, flash on pinch) and the open ring. */
+  private renderMenu(dt: number): void {
+    this.show(this.knobHint, !this.menuOpen);
+    this.put(this.knobIcon, this.menuOpen ? "✕" : "•••");
+    this.put(this.knobLabel, this.menuOpen ? "Close" : this.hover === "knob" ? "Pinch to open" : "Options");
+    this.knobFlash = Math.max(0, this.knobFlash - dt);
+    if (this.knobFlash > 0) this.knobInner.setGlow(withAlpha(MINT, 0.5));
+    else if (this.hover === "knob") this.knobInner.setGlow(withAlpha(MINT, 0.25));
+    else this.knobInner.setGlow(null);
+    if (this.expandBtn) this.expandBtn.setGlow(this.hover === "expand" ? withAlpha(MINT, 0.3) : null);
+    if (!this.menuOpen) return;
+    this.bubbles.forEach((b, i) => {
+      if (!b.opt) return;
+      this.put(b.icon, this.iconOf(b.opt));
+      this.put(b.label, this.textOf(b.opt));
+      const on = this.hover === i;
+      b.g.setGlow(on ? withAlpha(MINT, 0.35) : null);
+      const sc = on ? 1.12 : 1;
+      b.g.obj.getTransform().setLocalScale(new vec3(sc, sc, sc));
+    });
+  }
 
-    if (s.done) {
-      this.put(this.bigLetter, "✓", MINT);
-      this.put(this.howText, this.practice.free ? `You spelled ${s.word}! Try the next word, or Again.` : `You spelled ${s.word}! Pinch ◀ Back to carry on the conversation.`);
-      this.put(this.tipText, "Well done", MINT);
-      for (const c of this.checkTexts) this.put(c, "");
-      this.holdBarObj.enabled = false;
-    } else {
-      this.put(this.bigLetter, s.target, this.celebrate > 0 ? MINT : TEXT);
-      this.put(this.howText, s.how || `No checker for ${s.target} yet.`);
-      const checks = s.result ? s.result.checks : [];
-      for (let i = 0; i < this.checkTexts.length; i++) {
-        const c = checks[i];
-        const t = this.checkTexts[i];
-        if (!c || !s.handSeen) this.put(t, c ? `${c.part} ·` : "", withAlpha(GREY, 0.6));
-        else this.put(t, `${c.part} ${c.ok ? "✓" : "✗"}`, c.ok ? MINT : RED);
-      }
-      this.put(this.tipText, this.celebrate > 0 ? "✓ Nice!" : s.tip, this.celebrate > 0 || (s.result && s.result.ok) ? MINT : AMBER);
-      this.holdBarObj.enabled = s.hold > 0;
-      const w = Math.max(0.35, HOLD_W * s.hold);
-      this.holdBar.size = new vec2(w, 0.35);
-      setLocal(this.holdBarObj, BIG_X - HOLD_W / 2 + w / 2, HOLD_Y, 0.08);
-    }
+  private speechLabel(): string {
+    if (this.snap.turn !== "wearer") return "off on their turn";
+    if (this.speech === "listening") return this.useLaptopSpeech ? "listening (laptop)" : "listening";
+    if (this.speech === "unavailable") return "unavailable";
+    return "off";
+  }
 
-    const refKey = s.done ? "" : s.target;
-    if (refKey !== this.refShown) {
-      this.refShown = refKey;
-      const tex = HAND_TEX[refKey];
-      this.refImageObj.enabled = !!tex;
-      if (tex) this.refImage.texture = tex;
-      this.refLetter.text = refKey || "✓";
+  private noticeFor(screen: Screen): { text: string; warn: boolean } {
+    const s = this.snap;
+    if (s.notice) return { text: s.notice, warn: s.status === "unclear" || /unclear|small|hidden|out of view/i.test(s.notice) };
+    if (screen === "you") {
+      const last = s.thread.length ? s.thread[s.thread.length - 1] : null;
+      if (last && last.who === "partner") return { text: "Confirmed. Sign it back, or say something.", warn: false };
+      if (s.card) return { text: "Sign it, then Options → Their turn", warn: false };
+      if (this.speech === "listening") return { text: "Say it, or choose a phrase", warn: false };
+      return { text: "Pick a phrase in Options", warn: false };
     }
-
-    if (!this.features) this.put(this.seeText, "No hand yet · hold it up in front of you");
-    else if (this.seen) this.put(this.seeText, `I see: ${this.seen}`);
-    else {
-      const up = FINGER_NAMES.filter((f) => this.features!.state[f] === "extended").length;
-      this.put(this.seeText, `I see a hand · ${up} finger${up === 1 ? "" : "s"} up`);
+    switch (s.spell.state) {
+      case "no_hand":
+        return { text: "Ask them to fingerspell to your camera", warn: false };
+      case "unclear":
+        return { text: "Unclear — please repeat", warn: true };
+      default:
+        return { text: s.spell.letters.length ? "Check the letters, then Confirm" : "Hold each letter steady", warn: false };
     }
   }
 }

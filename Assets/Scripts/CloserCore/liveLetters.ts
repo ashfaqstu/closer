@@ -61,7 +61,7 @@ export class LiveLetterFeed {
   }
 }
 
-/** True when every letter of `word` can be checked by the handshape rules. */
+/** True when every letter of `word` can be read from a partner (the coach checks all A–Z). */
 export function canCheckWord(word: string): boolean {
   const w = word.toUpperCase().replace(/[^A-Z]/g, '');
   if (!w) return false;

@@ -34,7 +34,13 @@
     handTracker: false
     handTrackerLeft: false
     hudDistance: false
+    laptopSpeechUrl: false
     matchSound: false
+    optionsOffsetX: false
+    optionsOffsetY: false
+    pinchClose: false
+    pinchOpen: false
+    useLaptopSpeech: false
   ScriptTypesHidden:
     {}
   ReadMe: !<reference> 00000000-0000-0000-0000-000000000000
@@ -50,6 +56,12 @@
       hudDistance: !<float> 45.000000
       matchSound: !<reference.AudioTrackAsset> 00000000-0000-0000-0000-000000000000
       doneSound: !<reference.AudioTrackAsset> 00000000-0000-0000-0000-000000000000
+      optionsOffsetX: !<float> 0.000000
+      optionsOffsetY: !<float> 0.000000
+      useLaptopSpeech: true
+      pinchClose: 0.450000
+      pinchOpen: 0.650000
+      laptopSpeechUrl: "http://localhost:8765/speech"
   ScriptTypes:
     -
       {}
@@ -60,3 +72,9 @@
     - // @input float hudDistance = 45
     - // @input Asset.AudioTrackAsset matchSound
     - // @input Asset.AudioTrackAsset doneSound
+    - // @input float optionsOffsetX
+    - // @input float optionsOffsetY
+    - // @input bool useLaptopSpeech = true
+    - // @input float pinchClose = 0.45
+    - // @input float pinchOpen = 0.65
+    - '// @input string laptopSpeechUrl = "http://localhost:8765/speech"'

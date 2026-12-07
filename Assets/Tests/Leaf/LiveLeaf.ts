@@ -1,6 +1,6 @@
 /**
- * Shared LEAF helpers for Closer Live (the webcam HUD). Buttons are pressed
- * through the controller's own press(), the same path a pinch or a hold takes.
+ * Shared LEAF helpers for Closer Live (the webcam HUD). Knob options are chosen
+ * through the controller's own press(), the same path a twist + hold or a pinch takes.
  */
 import { findSceneObjectByName, sleep } from "Leaf.lspkg/Utils/common/Utils";
 import { SignCheckController } from "../../Scripts/SignCheck/SignCheckController";
@@ -43,7 +43,9 @@ export class LiveLeaf {
   async reset(): Promise<void> {
     await sleep(800);
     this.c.liveInput = false;
-    if (this.isOn("BackButton")) await this.press("BackButton");
+    this.c.expandPanel(true); // tests read the instruction pane; it starts collapsed for the user
+    this.c.setTestCalibration(); // a hand in the webcam would otherwise start calibration
+    if (this.c.hasOption("BackButton")) await this.press("BackButton");
     if (this.c.snap.phase !== "idle" && this.c.snap.phase !== "stopped") this.c.convo.command("stop", "test");
   }
 }

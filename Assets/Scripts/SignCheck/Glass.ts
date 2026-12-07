@@ -35,7 +35,8 @@ export function glass(parent: SceneObject, name: string, w: number, h: number, o
   const radius = opts.radius !== undefined ? opts.radius : Math.min(h / 2, 1.6);
   const tint = opts.tint || new vec4(0.1, 0.12, 0.15, 0.42);
 
-  if (opts.shadow !== false) {
+  // No drop shadow by default: it darkened the view behind the panels.
+  if (opts.shadow === true) {
     const sh = child(obj, name + "_Shadow");
     setLocal(sh, 0.15, -0.3, -0.08);
     const s = sh.createComponent(RoundedRectangle.getTypeName()) as RoundedRectangle;
