@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { PHRASE_BANK } from '../src/data/phraseBank';
 import { ASL_LEX, ASL_LEX_COUNT } from '../src/data/aslLex';
 import { DICTIONARY_CATEGORY, handLabel, moveLabel, SignDictionary, whereLabel } from '../src/dictionary';
-import { PhraseResolver } from '../src/phrases';
+import { contentWords, PhraseResolver } from '../src/phrases';
 import { baseForms, canonicalWord } from '../src/wordForms';
 import { Conversation } from '../src/conversation';
 
@@ -87,6 +87,27 @@ describe('resolver: the three layers in order', () => {
     const strict = new PhraseResolver(PHRASE_BANK, { allowUnreviewed: false }, dict);
     expect(strict.resolve('coffee').kind).toBe('unmatched');
     expect(strict.signFor('coffee')).toBeNull();
+  });
+});
+
+describe('more ways to reach a sign (ASL Signbank translations in ASL-LEX)', () => {
+  it('extra English words reach the sign, but a sign own word wins', () => {
+    expect(resolver.signFor('evening')!.gloss).toBe('EVENING'); // not EVEN
+    expect(resolver.signFor('burger')!.gloss).toBe('HAMBURGER');
+    expect(resolver.signFor('supper')!.gloss).toBe('DINNER');
+    expect(resolver.signFor('forest')!.gloss).toBe('FOREST'); // its own sign, not TREE
+    expect(resolver.signFor('teachers')!.gloss).toBe('TEACHER');
+    expect(dict.size()).toBeGreaterThan(3000);
+  });
+  it('dictionary cards carry the hand shape code for drawing', () => {
+    expect(dict.card('want')!.parameters.handshape.shape).toBe('5');
+  });
+});
+
+describe('sentence → words to sign in order', () => {
+  it('drops little words and repeats', () => {
+    expect(contentWords('I like coffee')).toEqual(['like', 'coffee']);
+    expect(contentWords('my friend, my friend Kubo!')).toEqual(['friend', 'kubo']);
   });
 });
 

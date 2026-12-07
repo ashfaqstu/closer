@@ -28,7 +28,8 @@ TYPE = {
 
 
 def english_of(entry_id: str, lemma_id: str) -> str:
-    base = lemma_id or entry_id
+    # The entry's own word: lemmas group different signs ("evening" is filed under lemma "night").
+    base = entry_id or lemma_id
     base = re.sub(r"_\d+$", "", base)
     return base.replace("_", " ").strip().lower()
 
@@ -48,14 +49,19 @@ def main() -> None:
             freq = float(r["SignFrequency(M)"])
         except ValueError:
             freq = 0.0
-        also = ""
+        # Extra English words that reach this sign: the deaf signers' dominant translation
+        # (when >= 70% agree) and ASL Signbank's curated single-word translations.
+        alts = []
         dom = r["DominantTranslation"].strip().lower()
         try:
             agree = float(r["DominantTranslationAgreement"] or 0)
         except ValueError:
             agree = 0.0
-        if dom and dom != eng and agree >= 0.7 and re.fullmatch(r"[a-z][a-z ']*", dom):
-            also = dom
+        if dom and agree >= 0.7:
+            alts.append(dom)
+        for t in (r.get("SignBankEnglishTranslations") or "").split(","):
+            alts.append(t.strip().lower())
+        also = "|".join(dict.fromkeys(a for a in alts if a and a != eng and re.fullmatch(r"[a-z][a-z']*", a)))
         other = r["NonDominantHandshape.2.0"]
         row = [
             re.sub(r"_\d+$", "", r["EntryID"]).upper().replace("_", "-"),  # gloss
@@ -86,7 +92,8 @@ def main() -> None:
         " * The ASL-LEX 2.0 Project: A database of lexical and phonological properties for 2,723 signs in",
         " * American Sign Language. Journal of Deaf Studies and Deaf Education, 26(2), 263-277.",
         " * https://osf.io/zpha4/ — licensed CC BY 4.0. Fields kept: gloss, English, hand shape, location,",
-        " * movement, sign type, other hand, contact, repetition, frequency (deaf signers' rating x10).",
+        " * movement, sign type, other hand, contact, repetition, frequency (deaf signers' rating x10), and the",
+        " * extra English words from ASL Signbank's translations included in ASL-LEX (alsoEnglish, '|'-separated).",
         " */",
         "",
         "/** [gloss, english, alsoEnglish, handshape, minorLocation, movement, type(o|s|a|d), otherHand, contact, repeated, freq10] */",

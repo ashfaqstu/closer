@@ -30,6 +30,8 @@ export interface SignParameter {
   label: string;
   /** Emoji or glyph shown on the chip. Decorative; label carries meaning. */
   glyph?: string;
+  /** Hand shape code (ASL-LEX naming, e.g. "open_b", "5", "s") so the Lens can draw it. */
+  shape?: string;
 }
 
 export interface PhraseCard {
@@ -204,17 +206,23 @@ export class PhraseResolver {
 
   /** Layer 2: a word the bank or dictionary knows. */
   private known = (w: string): boolean => !!this.vocab[w] || (!!this.dict && this.dict.has(w));
+  /** A bank word or a sign's own English word: tried before extra translations ("teachers" → TEACHER, not FACULTY). */
+  private knownOwn = (w: string): boolean => !!this.vocab[w] || (!!this.dict && this.dict.isOwn(w));
+
+  private canonical(w: string): string | null {
+    return canonicalWord(w, this.known, this.knownOwn);
+  }
 
   /** Layer 2 over a whole sentence: each unknown word replaced by its known form, if any. */
   canonicalText(text: string): string {
     return tokens(text)
-      .map((w) => canonicalWord(w, this.known) || w)
+      .map((w) => this.canonical(w) || w)
       .join(' ');
   }
 
   /** A single word's sign: a one-word bank card first (layer 1), else the dictionary (layer 3). */
   signFor(word: string): PhraseCard | null {
-    const w = canonicalWord(normalize(word), this.known);
+    const w = this.canonical(normalize(word));
     if (!w) return null;
     for (const c of this.usableCards()) {
       if (c.takesName) continue;
@@ -315,6 +323,20 @@ export function fingerspellCandidates(raw: string): string[] {
     other.push(l);
   }
   return caps.concat(rest, other).slice(0, 3);
+}
+
+/**
+ * The words of a sentence worth signing, in spoken order: little words dropped,
+ * repeats removed. "I like coffee" → ["like", "coffee"]. Used to queue one sign
+ * (or fingerspelling) per word when no whole phrase matches.
+ */
+export function contentWords(raw: string): string[] {
+  const out: string[] = [];
+  for (const w of tokens(normalize(raw))) {
+    if (STOP_WORDS.indexOf(w) !== -1 || out.indexOf(w) !== -1) continue;
+    out.push(w);
+  }
+  return out;
 }
 
 /** Little words nobody needs fingerspelled. */

@@ -159,17 +159,29 @@ export function moveLabel(move: string, repeated: number, type: string, other: s
 
 export class SignDictionary {
   private readonly byWord: { [word: string]: LexRow } = {};
+  /** Words that are a sign's own English (not just an extra translation). */
+  private readonly own: { [word: string]: true } = {};
 
   constructor(rows: LexRow[]) {
-    for (const r of rows) {
-      this.put(r[1], r);
-      if (r[2]) this.put(r[2], r);
-    }
+    // A sign's own English word first; extra translations only fill words nothing else claims.
+    for (const r of rows) this.put(r[1], r);
+    for (const w in this.byWord) this.own[w] = true;
+    for (const r of rows) for (const w of r[2] ? r[2].split('|') : []) if (!this.own[w]) this.put(w, r);
+  }
+
+  /** How many English words reach a sign. */
+  size(): number {
+    return Object.keys(this.byWord).length;
   }
 
   private put(word: string, r: LexRow): void {
     const cur = this.byWord[word];
     if (!cur || r[10] > cur[10]) this.byWord[word] = r;
+  }
+
+  /** A sign's own English word (stronger than an extra translation). */
+  isOwn(word: string): boolean {
+    return !!this.own[word.toLowerCase()];
   }
 
   has(word: string): boolean {
@@ -192,7 +204,7 @@ export class SignDictionary {
       gloss,
       category: DICTIONARY_CATEGORY,
       parameters: {
-        handshape: { label: handLabel(hand) },
+        handshape: { label: handLabel(hand), shape: hand },
         location: { label: whereLabel(minor, contact) },
         movement: { label: moveLabel(move, repeated, type, other) },
         palm: { label: 'Not in the dictionary: check a video' },

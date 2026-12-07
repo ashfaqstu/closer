@@ -44,12 +44,13 @@ import { CardView, Conversation, Snapshot } from "../CloserCore/conversation";
 import { PHRASE_BANK } from "../CloserCore/data/phraseBank";
 import { ASL_LEX } from "../CloserCore/data/aslLex";
 import { DICTIONARY_CATEGORY, SignDictionary } from "../CloserCore/dictionary";
+import { contentWords } from "../CloserCore/phrases";
 import { LIVE_LETTERS, LiveLetterFeed } from "../CloserCore/liveLetters";
 import { Earcon, Effect } from "../CloserCore/types";
 import { RoundedRectangle } from "UIKit.lspkg/Scripts/Visuals/RoundedRectangle/RoundedRectangle";
 import { additive, child, label, LabelOpts, setLocal, setTextScale, withAlpha, MINT, AMBER, TEXT } from "../Closer/Look";
 import { glass, Glass } from "./Glass";
-import { GhostHandView, ghostPose, placePose, J, TIPS, TIP_PARTS, V2 } from "./GhostHand";
+import { GhostHandView, ghostPose, hasPose, letterOf, placePose, J, TIPS, TIP_PARTS, V2 } from "./GhostHand";
 
 /** DEV ONLY: start on one screen for layout checks ("" in every commit). */
 const DEV_SHOW: string = "";
@@ -204,6 +205,8 @@ interface SignStep {
   params: { title: string; text: string }[];
   /** Handshape letter named by the bank (e.g. "Flat hand (B)") when we have its picture. */
   pic: string;
+  /** What the outline draws: the letter, or an ASL-LEX hand shape code ("5", "open_b"…); "" if none. */
+  shape: string;
 }
 
 /** What the left panel is teaching: a whole sign, then (optionally) a word letter by letter. */
@@ -228,6 +231,8 @@ interface QStep {
   sign: boolean;
   label: string;
   pic: string;
+  /** Outline to draw when there is no picture (hand shape code). */
+  shape: string;
 }
 
 /** One row of the left panel: icon tile, title, description. */
@@ -381,6 +386,10 @@ export class SignCheckController extends BaseScriptComponent {
     progress: Text; todo: Text; live: Text; more: Text; checks: Text[]; holdBar: RoundedRectangle; holdObj: SceneObject; holdX0: number; holdW: number;
   };
   private stepOn = false;
+  private stepGhost: GhostHandView;
+  private stepGhostShape = "";
+  /** A sentence with no whole phrase: one sign (or fingerspelling) per word, in order. */
+  private plan: { key: string; words: string[]; i: number; cardKey: string } | null = null;
   /** What the ghost hand worked out this frame, shown as text in the step pane. */
   private ghostInfo: { calibrating: boolean; calPct: number; hand: boolean; moves: string[]; allOk: boolean } | null = null;
   // "show how" button and the instruction pane it expands (collapsed during a conversation, so it doesn't block the view)
@@ -855,6 +864,7 @@ export class SignCheckController extends BaseScriptComponent {
         { title: "Face", text: p.face.label },
       ],
       pic: m && HAND_TEX[m[1]] ? m[1] : "",
+      shape: m ? m[1] : p.handshape.shape && hasPose(p.handshape.shape) ? p.handshape.shape : "",
     };
   }
 
@@ -871,7 +881,52 @@ export class SignCheckController extends BaseScriptComponent {
     return null;
   }
 
+  /**
+   * A sentence with no whole phrase ("I like coffee") becomes a queue: each word is
+   * signed when it has a sign (bank / ASL-LEX), else fingerspelled, one after another.
+   */
+  private syncPlan(): void {
+    if (this.screenFor() !== "you") {
+      this.plan = null;
+      return;
+    }
+    const c = this.snap.card;
+    if (c && c.kind === "unmatched") {
+      const key = "plan:" + c.text;
+      if (this.plan && this.plan.key === key) return;
+      const words = contentWords(c.text);
+      if (!words.length) return;
+      this.plan = { key, words, i: 0, cardKey: "" };
+      print(`[SignCheck] sentence → ${words.map((w) => (this.convo.canSign(w) ? w.toUpperCase() : `spell ${w.toUpperCase()}`)).join(" · ")}`);
+      this.startPlanWord();
+      return;
+    }
+    const pl = this.plan;
+    if (!pl) return;
+    if (this.cardKey(c) !== pl.cardKey) {
+      this.plan = null; // something else was chosen
+      return;
+    }
+    const g = this.guide;
+    if (g && g.done) {
+      if (pl.i + 1 < pl.words.length) {
+        pl.i++;
+        this.startPlanWord();
+      } else this.plan = null;
+    }
+  }
+
+  private startPlanWord(): void {
+    const pl = this.plan;
+    if (!pl) return;
+    const w = pl.words[pl.i];
+    if (this.convo.canSign(w)) this.convo.signWord(w);
+    else this.convo.fingerspellWord(w);
+    pl.cardKey = this.cardKey(this.snap.card);
+  }
+
   private syncGuide(): void {
+    this.syncPlan();
     const ck = this.cardKey(this.snap.card);
     if (ck !== this.lastCardKey) {
       this.lastCardKey = ck;
@@ -1446,6 +1501,9 @@ export class SignCheckController extends BaseScriptComponent {
     const picObj = child(p, "StepPicture");
     setLocal(picObj, x0 + pw / 2, 0.35, 0.08);
     const pic = this.picture(picObj, pw);
+    // A small outline of the hand shape when there is no letter picture (most dictionary signs).
+    this.stepGhost = new GhostHandView(p, { name: "StepGhost", mine: false, dot: 0.55 });
+    setLocal(this.stepGhost.root, x0 + pw / 2, 0.35, 0.1);
     const big = this.T(p, "StepBig", "", 2.0, { boxW: pw + 0.4 });
     setLocal(big.getSceneObject(), x0 + pw / 2, 0.35, 0.1);
     const label = this.T(p, "StepLabel", "", 0.5, { boxW: pw + 0.6, color: MINT });
@@ -1475,9 +1533,9 @@ export class SignCheckController extends BaseScriptComponent {
     const g = this.guide;
     if (!g) return null;
     const steps: QStep[] = [];
-    if (g.sign) steps.push({ sign: true, label: g.sign.gloss.replace(/^ASL:\s*/, "").split(" + ")[0], pic: g.sign.pic });
+    if (g.sign) steps.push({ sign: true, label: g.sign.gloss.replace(/^ASL:\s*/, "").split(" + ")[0], pic: g.sign.pic, shape: g.sign.shape });
     const word = this.state ? this.state.word : g.word.toUpperCase().replace(/[^A-Z]/g, "");
-    if (!g.onSign || g.word) for (const ch of word) steps.push({ sign: false, label: ch, pic: HAND_TEX[ch] ? ch : "" });
+    if (!g.onSign || g.word) for (const ch of word) steps.push({ sign: false, label: ch, pic: HAND_TEX[ch] ? ch : "", shape: ch });
     let cur: number;
     if (g.done) cur = steps.length;
     else if (g.onSign) cur = 0;
@@ -1506,7 +1564,13 @@ export class SignCheckController extends BaseScriptComponent {
     }
     const strip = q.steps.slice(from, to).map((x, k) => (from + k < cur ? "✓" + x.label : from + k === cur ? `[${x.label}]` : x.label));
     const head = now ? `STEP ${cur + 1} OF ${n}` : "ALL DONE";
-    this.put(st.progress, `${head}   ${from > 0 ? "… " : ""}${strip.join("  ")}${to < n ? " …" : ""}`);
+    const pl = this.plan;
+    if (pl && pl.words.length > 1) {
+      // A sentence: the words in order, and where you are inside the current one.
+      const words = pl.words.map((w, k) => (k < pl.i ? "✓" : k === pl.i ? "[" : "") + w.toUpperCase() + (k === pl.i ? "]" : ""));
+      const inner = now && !now.sign && n > 1 ? `  ·  letter ${cur + 1}/${n}` : "";
+      this.put(st.progress, `WORD ${pl.i + 1} OF ${pl.words.length}   ${words.join("  ")}${inner}`);
+    } else this.put(st.progress, `${head}   ${from > 0 ? "… " : ""}${strip.join("  ")}${to < n ? " …" : ""}`);
 
     // Left: the picture (or the letter, big, when there is none).
     const pic = now ? now.pic : "";
@@ -1515,7 +1579,14 @@ export class SignCheckController extends BaseScriptComponent {
       st.picObj.enabled = !!pic;
       if (pic) st.pic.texture = HAND_TEX[pic];
     }
-    this.put(st.big, pic ? "" : now ? (now.sign ? "" : now.label) : "✓", MINT);
+    const outline = !pic && now && now.shape && hasPose(now.shape) ? now.shape : "";
+    this.stepGhost.show(!!outline);
+    if (outline && outline !== this.stepGhostShape) {
+      this.stepGhostShape = outline;
+      const pose = ghostPose(outline);
+      this.stepGhost.setGhost(placePose(pose.pts, { x: -0.25, y: -1.35 }, 1.3, false, pose.turn), [null, null, null, null, null], 0.07);
+    }
+    this.put(st.big, pic || outline ? "" : now ? (now.sign ? "" : now.label) : "✓", MINT);
     this.put(st.label, now ? (now.sign ? now.label : `Letter ${now.label}`) : "Done", MINT);
 
     // Right: what to do now, and what to change (live).
@@ -1540,6 +1611,7 @@ export class SignCheckController extends BaseScriptComponent {
       more = `Where: ${pr[1].text} · Move: ${pr[2].text}`;
       if (!hand) (live = "Hold your hand up in the outline"), (liveCol = TEXT);
       else if (moveText()) live = moveText();
+      else if (!letterOf(g.sign.shape)) (live = 'Match the outline, do the movement, then say "next"'), (liveCol = TEXT);
       else if (!gi || gi.allOk) (live = 'Hand shape ✓ · do the movement, then say "next"'), (liveCol = MINT);
       else live = "Shape your hand like the outline";
     } else if (s) {
@@ -1954,7 +2026,7 @@ export class SignCheckController extends BaseScriptComponent {
     const g = this.guide;
     if (!g || g.done) return "";
     if (!g.onSign && this.state && !this.state.done) return this.state.target;
-    if (g.onSign && g.sign && g.sign.pic) return g.sign.pic;
+    if (g.onSign && g.sign && g.sign.shape) return g.sign.shape;
     return "";
   }
 
@@ -1999,11 +2071,14 @@ export class SignCheckController extends BaseScriptComponent {
     if (f) {
       if (this.calibrating) (["index", "middle", "ring", "pinky"] as const).forEach((k, i) => (tipOk[i + 1] = f.state[k] === "extended"));
       else {
-        const r = checkLetter(f, letter);
-        TIP_PARTS.forEach((part, i) => {
-          const c = r.checks.find((x) => x.part === part);
-          tipOk[i] = c ? c.ok : null;
-        });
+        const l = letterOf(letter);
+        if (l) {
+          const r = checkLetter(f, l);
+          TIP_PARTS.forEach((part, i) => {
+            const c = r.checks.find((x) => x.part === part);
+            tipOk[i] = c ? c.ok : null;
+          });
+        }
       }
     }
     this.ghost.setGhost(pts, tipOk, Math.max(0.08, where.s * 0.05));
@@ -2101,6 +2176,7 @@ export class SignCheckController extends BaseScriptComponent {
     if (!h) return;
     this.heard = null;
     this.partialText = "";
+    this.plan = null;
     print(`[Closer] confirmed (${how}): "${h.text}"`);
     this.convo.asr(h.text, true);
     this.syncGuide();

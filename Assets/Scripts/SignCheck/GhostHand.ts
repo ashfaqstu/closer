@@ -52,6 +52,75 @@ const SPREAD: Record<FingerKey, number> = { index: 7, middle: 1, ring: -5, pinky
 /** Letters held at an angle (display only): sideways or pointing down. */
 const TURN: Record<string, number> = { G: -90, H: -90, P: -160, Q: -170 };
 
+type F = "u" | "d" | "b"; // up, folded down, bent / curved
+interface Shape {
+  f: [F, F, F, F]; // index, middle, ring, pinky
+  thumb: string;
+  pair?: "together" | "spread";
+}
+/**
+ * Hand shapes that are not letters (ASL-LEX names), so every dictionary sign has
+ * an outline to follow. Shapes that are letters ("a", "s", "flat_m" → M …) use the
+ * letter rules instead.
+ */
+const SHAPES: Record<string, Shape | string> = {
+  "1": { f: ["u", "d", "d", "d"], thumb: "across" },
+  "3": { f: ["u", "u", "d", "d"], thumb: "out", pair: "spread" },
+  "4": { f: ["u", "u", "u", "u"], thumb: "across", pair: "spread" },
+  "5": { f: ["u", "u", "u", "u"], thumb: "out", pair: "spread" },
+  "7": { f: ["u", "u", "b", "u"], thumb: "touchRing", pair: "spread" },
+  "8": { f: ["u", "b", "u", "u"], thumb: "touchMiddle", pair: "spread" },
+  open_b: { f: ["u", "u", "u", "u"], thumb: "out", pair: "together" },
+  closed_b: "B",
+  B: "B",
+  flat_b: { f: ["b", "b", "b", "b"], thumb: "side", pair: "together" },
+  curved_5: { f: ["b", "b", "b", "b"], thumb: "apart", pair: "spread" },
+  flatspread_5: { f: ["b", "b", "b", "b"], thumb: "out", pair: "spread" },
+  stacked_5: { f: ["u", "u", "u", "u"], thumb: "out", pair: "spread" },
+  baby_o: { f: ["b", "d", "d", "d"], thumb: "touchIndex" },
+  flat_o: { f: ["b", "b", "b", "b"], thumb: "touchIndex", pair: "together" },
+  open_8: { f: ["u", "b", "u", "u"], thumb: "out", pair: "spread" },
+  bent_1: { f: ["b", "d", "d", "d"], thumb: "across" },
+  flat_1: { f: ["b", "d", "d", "d"], thumb: "across" },
+  curved_1: { f: ["b", "d", "d", "d"], thumb: "across" },
+  bent_v: { f: ["b", "b", "d", "d"], thumb: "across", pair: "spread" },
+  curved_v: { f: ["b", "b", "d", "d"], thumb: "across", pair: "spread" },
+  flat_v: { f: ["b", "b", "d", "d"], thumb: "across", pair: "spread" },
+  curved_l: { f: ["b", "d", "d", "d"], thumb: "out" },
+  bent_l: { f: ["b", "d", "d", "d"], thumb: "out" },
+  flat_h: { f: ["b", "b", "d", "d"], thumb: "across", pair: "together" },
+  curved_h: { f: ["b", "b", "d", "d"], thumb: "across", pair: "together" },
+  open_h: { f: ["u", "u", "d", "d"], thumb: "out", pair: "together" },
+  horns: { f: ["u", "d", "d", "u"], thumb: "across" },
+  flat_horns: { f: ["b", "d", "d", "b"], thumb: "across" },
+  ily: { f: ["u", "d", "d", "u"], thumb: "out" },
+  flat_ily: { f: ["b", "d", "d", "b"], thumb: "out" },
+  curved_4: { f: ["b", "b", "b", "b"], thumb: "across", pair: "together" },
+  flat_4: { f: ["b", "b", "b", "b"], thumb: "across", pair: "together" },
+  goody_goody: { f: ["b", "d", "d", "d"], thumb: "touchIndex" },
+  open_e: "E",
+  spread_open_e: "E",
+  spread_e: "E",
+  closed_e: "E",
+  flat_m: "M",
+  flat_n: "N",
+  open_f: "F",
+};
+
+/** Can this target (a letter or an ASL-LEX hand shape code) be drawn? */
+export function hasPose(target: string): boolean {
+  if (/^[a-zA-Z]$/.test(target)) return !!HANDSHAPE_RULES[target.toUpperCase()];
+  const s = SHAPES[target];
+  return !!s && (typeof s !== "string" || !!HANDSHAPE_RULES[s]);
+}
+
+/** The letter a target stands for (for the checker and the letter picture), or "". */
+export function letterOf(target: string): string {
+  if (/^[a-zA-Z]$/.test(target)) return target.toUpperCase();
+  const s = SHAPES[target];
+  return typeof s === "string" ? s : "";
+}
+
 const dir = (deg: number): V2 => ({ x: Math.sin((deg * Math.PI) / 180), y: Math.cos((deg * Math.PI) / 180) });
 const add = (a: V2, b: V2, k = 1): V2 => ({ x: a.x + b.x * k, y: a.y + b.y * k });
 const lerp = (a: V2, b: V2, t: number): V2 => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
@@ -66,17 +135,26 @@ function chain(base: V2, lens: number[], angles: number[]): V2[] {
   return pts;
 }
 
-/** Target pose for a letter (21 points in the hand frame), or an open hand when there is no rule. */
-export function ghostPose(letter: string): { pts: V2[]; turn: number } {
-  const rule = HANDSHAPE_RULES[letter.toUpperCase()];
-  const fingers = rule ? rule.fingers : { index: "up", middle: "up", ring: "up", pinky: "up" };
-  const pair = rule ? rule.pair : "any";
-  const thumbWant = rule ? rule.thumb : "apart";
+/** Target pose for a letter or hand shape code (21 points in the hand frame); an open hand when unknown. */
+export function ghostPose(target: string): { pts: V2[]; turn: number } {
+  const letter = letterOf(target);
+  const rule = letter ? HANDSHAPE_RULES[letter] : undefined;
+  const shape = !letter ? (SHAPES[target] as Shape | undefined) : undefined;
+  const W: Record<F, string> = { u: "up", d: "down", b: "bent" };
+  const fingers = rule
+    ? rule.fingers
+    : shape
+      ? { index: W[shape.f[0]], middle: W[shape.f[1]], ring: W[shape.f[2]], pinky: W[shape.f[3]] }
+      : { index: "up", middle: "up", ring: "up", pinky: "up" };
+  const pair = rule ? rule.pair : shape && shape.pair ? shape.pair : "any";
+  const thumbWant = rule ? rule.thumb : shape ? shape.thumb : "apart";
+  // Whole-hand spread for shapes like 5 (spread) or flat B (together).
+  const spreadK = shape ? (shape.pair === "spread" ? 1.8 : shape.pair === "together" ? 0.25 : 1) : 1;
   const out: Record<FingerKey, V2[]> = {} as Record<FingerKey, V2[]>;
   for (const f of ["index", "middle", "ring", "pinky"] as FingerKey[]) {
-    let a = SPREAD[f];
+    let a = SPREAD[f] * spreadK;
     if (pair === "together" && (f === "index" || f === "middle")) a = f === "index" ? 1 : -1;
-    if (pair === "spread" && (f === "index" || f === "middle")) a = f === "index" ? 13 : -9;
+    if (pair === "spread" && !shape && (f === "index" || f === "middle")) a = f === "index" ? 13 : -9;
     if (pair === "crossed" && (f === "index" || f === "middle")) a = f === "index" ? -9 : 7;
     const want = (fingers as Record<string, string>)[f];
     const L = SEG[f];
@@ -102,6 +180,12 @@ export function ghostPose(letter: string): { pts: V2[]; turn: number } {
     case "touchIndex":
       tip = out.index[3];
       break;
+    case "touchMiddle":
+      tip = out.middle[3];
+      break;
+    case "touchRing":
+      tip = out.ring[3];
+      break;
     case "apart":
       tip = { x: 0.85, y: 0.7 };
       break;
@@ -111,7 +195,7 @@ export function ghostPose(letter: string): { pts: V2[]; turn: number } {
   const bulge = { x: 0.08, y: 0 };
   const thumb = [tb, add(lerp(tb, tip, 0.38), bulge), add(lerp(tb, tip, 0.72), bulge, 0.6), tip];
   const pts: V2[] = [{ x: 0, y: 0 }, ...thumb, ...out.index, ...out.middle, ...out.ring, ...out.pinky];
-  return { pts, turn: TURN[letter.toUpperCase()] || 0 };
+  return { pts, turn: (letter && TURN[letter]) || 0 };
 }
 
 /** Place hand-frame points in HUD space: rotate, mirror (left hand / back of hand), scale, move. */
@@ -152,24 +236,26 @@ export class GhostHandView {
   private rings: Dot[] = [];
   private mine: Dot[] = [];
 
-  constructor(parent: SceneObject) {
-    this.root = child(parent, "GhostHand");
+  constructor(parent: SceneObject, opts: { name?: string; mine?: boolean; dot?: number } = {}) {
+    const name = opts.name || "GhostHand";
+    const k = opts.dot || 1;
+    this.root = child(parent, name);
     setLocal(this.root, 0, 0, 0.45);
     for (let i = 0; i < BONES.length; i++) {
-      const obj = child(this.root, "GhostBone" + i);
+      const obj = child(this.root, name + "Bone" + i);
       const r = obj.createComponent(RoundedRectangle.getTypeName()) as RoundedRectangle;
       r.border = false;
       r.backgroundColor = additive(withAlpha(TEXT, 0.55));
       this.bones.push({ obj, r });
     }
     for (let i = 0; i < 21; i++) {
-      const d = dot(this.root, "GhostJoint" + i, 0.22, false);
+      const d = dot(this.root, name + "Joint" + i, 0.22 * k, false);
       d.r.backgroundColor = additive(withAlpha(TEXT, 0.7));
       this.joints.push(d);
     }
-    for (let i = 0; i < 5; i++) this.rings.push(dot(this.root, "GhostTip" + i, 0.75, true));
+    for (let i = 0; i < 5; i++) this.rings.push(dot(this.root, name + "Tip" + i, 0.75 * k, true));
     // The wearer's own wrist + five fingertips.
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < (opts.mine === false ? 0 : 6); i++) {
       const d = dot(this.root, i === 0 ? "MyWrist" : "MyTip" + (i - 1), i === 0 ? 0.45 : 0.38, false);
       setLocal(d.obj, 0, 0, 0.05);
       this.mine.push(d);
@@ -206,7 +292,7 @@ export class GhostHandView {
 
   /** The wearer's wrist and fingertips (HUD points), coloured like the rings; null hides them. */
   setMine(pts: V2[] | null, tipOk: (boolean | null)[]): void {
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < this.mine.length; i++) {
       const d = this.mine[i];
       d.obj.enabled = !!pts;
       if (!pts) continue;

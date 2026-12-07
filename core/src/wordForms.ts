@@ -111,54 +111,74 @@ const IRREGULAR: Record<string, string> = {
   worse: 'bad', worst: 'bad',
 };
 
-/** Possible base forms of a word, most likely first (the word itself excluded). */
-export function baseForms(word: string): string[] {
+/**
+ * Possible base forms of a word, most likely first (the word itself excluded).
+ * `safe` (irregular forms, plurals) rarely change the meaning; `risky` (-ing, -ed,
+ * -er, -ly) can ("evening" is not "even"), so they are tried only after the word
+ * itself.
+ */
+export function wordForms(word: string): { safe: string[]; risky: string[] } {
   const w = word.toLowerCase();
-  const out: string[] = [];
-  const add = (s: string) => {
-    if (s.length >= 2 && s !== w && out.indexOf(s) === -1) out.push(s);
+  const safe: string[] = [];
+  const risky: string[] = [];
+  const add = (list: string[], s: string) => {
+    if (s.length >= 2 && s !== w && safe.indexOf(s) === -1 && risky.indexOf(s) === -1) list.push(s);
   };
-  if (IRREGULAR[w]) add(IRREGULAR[w]);
+  if (IRREGULAR[w]) add(safe, IRREGULAR[w]);
   // plurals / 3rd person
-  if (w.endsWith('ies') && w.length > 4) add(w.slice(0, -3) + 'y');
-  if (w.endsWith('es') && w.length > 3) add(w.slice(0, -2));
-  if (w.endsWith('s') && !w.endsWith('ss') && w.length > 3) add(w.slice(0, -1));
+  if (w.endsWith('ies') && w.length > 4) add(safe, w.slice(0, -3) + 'y');
+  if (w.endsWith('es') && w.length > 3) add(safe, w.slice(0, -2));
+  if (w.endsWith('s') && !w.endsWith('ss') && w.length > 3) add(safe, w.slice(0, -1));
   // -ing
   if (w.endsWith('ing') && w.length > 5) {
     const stem = w.slice(0, -3);
-    add(stem);
-    add(stem + 'e');
-    if (stem.length > 2 && stem[stem.length - 1] === stem[stem.length - 2]) add(stem.slice(0, -1));
+    add(risky, stem);
+    add(risky, stem + 'e');
+    if (stem.length > 2 && stem[stem.length - 1] === stem[stem.length - 2]) add(risky, stem.slice(0, -1));
   }
   // -ed
-  if (w.endsWith('ied') && w.length > 4) add(w.slice(0, -3) + 'y');
+  if (w.endsWith('ied') && w.length > 4) add(risky, w.slice(0, -3) + 'y');
   if (w.endsWith('ed') && w.length > 4) {
     const stem = w.slice(0, -2);
-    add(stem);
-    add(stem + 'e');
-    if (stem.length > 2 && stem[stem.length - 1] === stem[stem.length - 2]) add(stem.slice(0, -1));
+    add(risky, stem);
+    add(risky, stem + 'e');
+    if (stem.length > 2 && stem[stem.length - 1] === stem[stem.length - 2]) add(risky, stem.slice(0, -1));
   }
   // -er / -est (comparatives), -ly
-  if (w.endsWith('est') && w.length > 5) add(w.slice(0, -3));
-  if (w.endsWith('er') && w.length > 4) add(w.slice(0, -2));
-  if (w.endsWith('ly') && w.length > 4) add(w.slice(0, -2));
-  return out;
+  if (w.endsWith('est') && w.length > 5) add(risky, w.slice(0, -3));
+  if (w.endsWith('er') && w.length > 4) add(risky, w.slice(0, -2));
+  if (w.endsWith('ly') && w.length > 4) add(risky, w.slice(0, -2));
+  return { safe, risky };
+}
+
+/** All base forms, safe first. */
+export function baseForms(word: string): string[] {
+  const f = wordForms(word);
+  return f.safe.concat(f.risky);
 }
 
 /**
- * The word as the sign is filed: the word itself if known, else a known
- * synonym, else a known base form (or a base form's synonym). Returns null
- * when nothing known matches.
+ * The word as the sign is filed. Order: the word itself (or its synonym) and its
+ * safe forms, then the risky forms. Each group is tried with `strong` first (a
+ * sign's own word), then `known` (also extra translations). Null when nothing
+ * known matches.
  */
-export function canonicalWord(word: string, known: (w: string) => boolean): string | null {
+export function canonicalWord(word: string, known: (w: string) => boolean, strong: (w: string) => boolean = known): string | null {
   const w = word.toLowerCase();
-  if (known(w)) return w;
-  const syn = SYNONYMS[w];
-  if (syn && known(syn)) return syn;
-  for (const b of baseForms(w)) {
-    if (known(b)) return b;
-    const s = SYNONYMS[b];
-    if (s && known(s)) return s;
-  }
-  return null;
+  const f = wordForms(w);
+  const withSyn = (list: string[]) => {
+    const out: string[] = [];
+    for (const x of list) {
+      out.push(x);
+      if (SYNONYMS[x]) out.push(SYNONYMS[x]);
+    }
+    return out;
+  };
+  const primary = withSyn([w, ...f.safe]);
+  const risky = withSyn(f.risky);
+  const first = (list: string[], ok: (x: string) => boolean) => {
+    for (const x of list) if (ok(x)) return x;
+    return null;
+  };
+  return first(primary, strong) || first(primary, known) || first(risky, strong) || first(risky, known);
 }
