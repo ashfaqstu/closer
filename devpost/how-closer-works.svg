@@ -1,0 +1,141 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="830" viewBox="0 0 1000 830">
+  <defs>
+    <marker id="ag" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#555"/>
+    </marker>
+    <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#D64545"/>
+    </marker>
+    <marker id="an" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#2E8B57"/>
+    </marker>
+    <style>
+      text { font-family: Inter, "Segoe UI", Arial, sans-serif; }
+      .eyebrow { font-size: 13px; font-weight: 600; letter-spacing: 2px; fill: #2B6CE0; }
+      .title { font-size: 34px; font-weight: 700; fill: #111; }
+      .num { font-size: 28px; font-weight: 600; fill: #2B6CE0; }
+      .step { font-size: 11px; font-weight: 500; letter-spacing: 1.5px; fill: #777; }
+      .h { font-size: 16px; font-weight: 600; fill: #111; text-anchor: middle; }
+      .s { font-size: 12.5px; fill: #555; text-anchor: middle; }
+      .hw { font-size: 16px; font-weight: 600; fill: #fff; text-anchor: middle; }
+      .sw { font-size: 12.5px; fill: #ddd; text-anchor: middle; }
+      .hb { font-size: 16px; font-weight: 600; fill: #1F4FB5; text-anchor: middle; }
+      .hr { font-size: 16px; font-weight: 600; fill: #C03535; text-anchor: middle; }
+      .lg { font-size: 12px; fill: #555; }
+      .lr { font-size: 12px; fill: #D64545; font-weight: 500; }
+      .ln { font-size: 12px; fill: #2E8B57; font-weight: 600; }
+      .foot { font-size: 13px; fill: #666; }
+      .box { fill: #fff; stroke: #222; stroke-width: 1.2; }
+      .bold { fill: #fff; stroke: #111; stroke-width: 2; }
+      .blue { fill: #EAF1FD; stroke: #5B8DEF; stroke-width: 1.2; }
+      .red { fill: #FDEEEE; stroke: #E07A7A; stroke-width: 1.2; stroke-dasharray: 5 4; }
+      .pill { fill: #fff; stroke: #222; stroke-width: 1.2; }
+      .line { fill: none; stroke: #555; stroke-width: 1.5; }
+      .rline { fill: none; stroke: #D64545; stroke-width: 1.5; }
+      .rdash { fill: none; stroke: #D64545; stroke-width: 1.5; stroke-dasharray: 5 4; }
+      .nline { fill: none; stroke: #2E8B57; stroke-width: 1.5; }
+    </style>
+  </defs>
+
+  <rect width="1000" height="830" fill="#F7F6F2"/>
+
+  <!-- Header -->
+  <text x="60" y="62" class="eyebrow">HOW CLOSER WORKS</text>
+  <text x="60" y="108" class="title">You speak. They spell. Both know it's right.</text>
+
+  <!-- Row labels -->
+  <text x="60" y="206" class="num">1</text>
+  <text x="60" y="226" class="step">YOU SPEAK</text>
+  <text x="60" y="366" class="num">2</text>
+  <text x="60" y="386" class="step">YOU SIGN</text>
+  <text x="60" y="526" class="num">3</text>
+  <text x="60" y="546" class="step">THEY SPELL</text>
+  <text x="60" y="686" class="num">4</text>
+  <text x="60" y="706" class="step">CONFIRM</text>
+
+  <!-- Row 1 -->
+  <rect x="180" y="162" width="200" height="76" rx="38" fill="#111"/>
+  <text x="280" y="196" class="hw">You</text>
+  <text x="280" y="216" class="sw">say "My name is Rafi"</text>
+
+  <path d="M380 200 H458" class="line" marker-end="url(#ag)"/>
+
+  <rect x="460" y="162" width="210" height="76" rx="8" class="box"/>
+  <text x="565" y="196" class="h">ASR Module</text>
+  <text x="565" y="216" class="s">you confirm what it heard</text>
+
+  <path d="M670 200 H748" class="line" marker-end="url(#ag)"/>
+
+  <rect x="750" y="162" width="210" height="76" rx="8" class="blue"/>
+  <text x="855" y="188" class="hb">Sign lookup</text>
+  <text x="855" y="208" class="s">phrase card, then ASL-LEX,</text>
+  <text x="855" y="224" class="s">then fingerspelling</text>
+
+  <path d="M855 238 V270 Q855 280 845 280 H290 Q280 280 280 290 V320" class="line" marker-end="url(#ag)"/>
+  <text x="835" y="272" class="lg" text-anchor="end">one sign at a time</text>
+
+  <!-- Row 2 -->
+  <rect x="180" y="322" width="200" height="76" rx="8" class="bold"/>
+  <text x="280" y="348" class="h">Guide hand</text>
+  <text x="280" y="368" class="s">target shape drawn</text>
+  <text x="280" y="384" class="s">on your own hand</text>
+
+  <path d="M380 345 H458" class="rline" marker-end="url(#ar)"/>
+  <text x="420" y="336" class="lr" text-anchor="middle">finger off</text>
+  <path d="M460 378 H382" class="line" marker-end="url(#ag)"/>
+  <text x="420" y="396" class="lg" text-anchor="middle">try again</text>
+
+  <rect x="460" y="322" width="210" height="76" rx="8" class="blue"/>
+  <text x="565" y="348" class="hb">Coach</text>
+  <text x="565" y="368" class="s">turns each finger green or</text>
+  <text x="565" y="384" class="s">amber, names the one fix</text>
+
+  <path d="M280 398 V480" class="nline" marker-end="url(#an)"/>
+  <text x="292" y="444" class="ln">you say "finish"</text>
+
+  <!-- Row 3 -->
+  <rect x="180" y="482" width="200" height="76" rx="38" fill="#111"/>
+  <text x="280" y="516" class="hw">Partner</text>
+  <text x="280" y="536" class="sw">fingerspells to the camera</text>
+
+  <path d="M380 520 H458" class="line" marker-end="url(#ag)"/>
+
+  <rect x="460" y="482" width="210" height="76" rx="8" class="bold"/>
+  <text x="565" y="508" class="h">No-guess buffer</text>
+  <text x="565" y="528" class="s">4 of the last 5 frames</text>
+  <text x="565" y="544" class="s">must agree</text>
+
+  <path d="M670 520 H748" class="rdash" marker-end="url(#ar)"/>
+  <text x="710" y="511" class="lr" text-anchor="middle">not steady</text>
+
+  <rect x="750" y="482" width="210" height="76" rx="8" class="red"/>
+  <text x="855" y="512" class="hr">Unclear</text>
+  <text x="855" y="532" class="s">shows "?" and asks to repeat</text>
+
+  <path d="M565 558 V590 Q565 600 555 600 H290 Q280 600 280 610 V640" class="nline" marker-end="url(#an)"/>
+  <text x="577" y="584" class="ln">letters held steady</text>
+
+  <!-- Row 4 -->
+  <rect x="180" y="642" width="200" height="76" rx="8" class="box"/>
+  <text x="280" y="676" class="h">You confirm</text>
+  <text x="280" y="696" class="s">MAYA becomes a name chip</text>
+
+  <path d="M380 680 H458" class="line" marker-end="url(#ag)"/>
+
+  <rect x="460" y="642" width="210" height="76" rx="8" class="blue"/>
+  <text x="565" y="676" class="hb">Sign it back</text>
+  <text x="565" y="696" class="s">guide coaches M-A-Y-A</text>
+
+  <path d="M670 680 H700" class="line"/>
+  <path d="M700 680 Q712 680 712 668 V650 Q712 638 724 638 H748" class="line" marker-end="url(#ag)"/>
+  <path d="M700 680 Q712 680 712 692 V710 Q712 722 724 722 H748" class="line" marker-end="url(#ag)"/>
+
+  <rect x="750" y="610" width="210" height="56" rx="28" class="pill"/>
+  <text x="855" y="644" class="h">Name in the thread</text>
+  <rect x="750" y="694" width="210" height="56" rx="28" class="pill"/>
+  <text x="855" y="728" class="h">Your turn again</text>
+
+  <!-- Footer -->
+  <path d="M60 772 H960" stroke="#E2E0DA" stroke-width="1"/>
+  <text x="60" y="802" class="foot">Nothing is recorded. Stop clears the whole conversation at any point.</text>
+</svg>
