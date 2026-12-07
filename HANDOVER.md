@@ -42,6 +42,8 @@ Product pitch: [README.md](README.md). Session notes: [CONTINUE.md](CONTINUE.md)
 ## 1. Get it running (about 15 minutes)
 
 1. **Clone** `https://github.com/ashfaqstu/closer` and open `closer.esproj` in **Lens Studio 5.25**.
+   - Plain Git is enough: **the repo does not use Git LFS** (it was removed on 7 Dec). Keep the last lines of `.gitattributes` that say so. They stop Lens Studio's generated LFS rules from coming back.
+   - If you cloned before 7 Dec, **delete that copy and clone again**: the history was rewritten when LFS was removed.
 2. **Project Settings → Experimental APIs: ON** (already saved in the project). Needed only for the laptop speech bridge (`http://localhost`).
 3. **Scene:** `SignCheck` on; `Closer` and `InteractionKit` off (they are the older Specs build, §8).
 4. **Preview:** device SPECS 27 (or a phone device), input **Webcam**.
