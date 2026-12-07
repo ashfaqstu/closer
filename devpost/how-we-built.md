@@ -12,8 +12,6 @@ Claude Code with Snap's CLAD plugin (`ls-clad` 1.1.0) built the Lens from that b
 
 When Lens Studio closed mid-session, `ls-studio-recover` relaunched it on the same MCP port in 71 seconds.
 
-**[ IMAGE 1 GOES HERE: built-toolchain.png ]**
-
 ![The toolchain: plan-lens, Claude Code with CLAD, the Lens Studio MCP, Lens Studio's preview and LEAF, with the shared core underneath](https://raw.githubusercontent.com/ashfaqstu/closer/devpost-how-we-built/devpost/built-toolchain.png)
 
 *How the pieces connect. The brief drives CLAD, CLAD works on the open project through the MCP, and LEAF checks each done criterion in the preview. Every failure, screenshot or log line goes back to the agent. The core is plain TypeScript, tested in Node and synced into the Lens unchanged.*
@@ -32,19 +30,13 @@ Every rule in Closer lives in plain TypeScript in `core/`, with no Lens Studio d
 - `LiveLetterFeed` samples the partner's hand 15 times a second, and steadiness becomes confidence. `LetterBuffer` commits a letter only when 4 of the last 5 frames agree above 0.7. A repeated letter, like the NN in ANNA, needs a short release first. After 1.2 s with no steady letter it shows "?", never a guess.
 - `SignDictionary` checks the 13-phrase bank, then word forms and Signbank's English translations, then the 2,290 signs of ASL-LEX 2.0 (CC BY 4.0), then fingerspelling. Each ASL-LEX hand-shape code becomes a wireframe pose, so every word has a shape to follow.
 
-**[ IMAGE 2 GOES HERE: built-hand-reading.png ]**
-
 ![A straight finger and a folded finger with their ratios, and a scale showing the measured ranges and the two thresholds](https://raw.githubusercontent.com/ashfaqstu/closer/devpost-how-we-built/devpost/built-hand-reading.png)
 
 *How Closer reads a finger. The ranges come from Lens Studio's "Hand Gestures" preview video: straight fingers measured 0.94–0.99 and folded ones 0.49–0.70. The thresholds sit between them, with a gap where the checker makes no call.*
 
-**[ IMAGE 3 GOES HERE: built-no-guess-timeline.png ]**
-
 ![The letter buffer handling M-A-Y-A frame by frame: per-frame guesses, the buffer state and the committed letters](https://raw.githubusercontent.com/ashfaqstu/closer/devpost-how-we-built/devpost/built-no-guess-timeline.png)
 
 *M-A-Y-A run through the real `LetterBuffer`, not drawn by hand. M lands 198 ms after the hand appears, once 4 of 5 frames agree. During the Y, the per-frame guess flickers between Y and V below 0.7. After 1.25 s the strip shows "?" instead of picking one. The wearer asks the partner to repeat, the clear Y lands, and then the final A.*
-
-**[ IMAGE 4 GOES HERE: built-sign-layers.png ]**
 
 ![Four lookup layers in order, and the sentence "my friend Kubo" becoming a queue: FRIEND, then K-U-B-O](https://raw.githubusercontent.com/ashfaqstu/closer/devpost-how-we-built/devpost/built-sign-layers.png)
 
