@@ -63,9 +63,9 @@ export function glass(parent: SceneObject, name: string, w: number, h: number, o
     type: "Linear",
     start: new vec2(-1.1, 1.1),
     end: new vec2(1.1, -1.1),
-    stop0: { enabled: true, color: c4(tint.x + 0.35, tint.y + 0.37, tint.z + 0.4, tint.w * 0.9), percent: 0 },
+    stop0: { enabled: true, color: c4(tint.x + 0.14, tint.y + 0.15, tint.z + 0.17, tint.w * 0.9), percent: 0 }, // soft sheen, stays dark
     stop1: { enabled: true, color: c4(tint.x, tint.y, tint.z, tint.w), percent: 0.45 },
-    stop2: { enabled: true, color: c4(tint.x + 0.12, tint.y + 0.14, tint.z + 0.16, tint.w * 1.05), percent: 1 },
+    stop2: { enabled: true, color: c4(tint.x + 0.05, tint.y + 0.06, tint.z + 0.07, tint.w * 1.05), percent: 1 },
     stop3: { enabled: false },
     stop4: { enabled: false },
   });

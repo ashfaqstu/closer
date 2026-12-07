@@ -138,7 +138,8 @@ const RED = new vec4(1, 0.45, 0.45, 1);
 const SOFT = withAlpha(TEXT, 0.78); // secondary text
 const FAINT = withAlpha(TEXT, 0.5);
 /** Frosted glass, as in the design reference: light, translucent, bright rim. */
-const FROST = new vec4(0.62, 0.66, 0.72, 0.16); // light and see-through: the view stays visible
+const FROST = new vec4(0.07, 0.08, 0.1, 0.5); // smoky dark glass only behind the controls; the rest of the view is clear
+const SMOKE = new vec4(0.06, 0.07, 0.09, 0.58); // pop-up, voice panel and option bubbles: a bit darker so text reads on bright rooms
 
 // Layout, in HUD units. The view is at least 20 wide and 23 tall (Specs' display is
 // a little taller than wide): Options button top middle, instructions in a landscape
@@ -1322,7 +1323,7 @@ export class SignCheckController extends BaseScriptComponent {
     // ── pop-up just above the panel ──
     this.popW = Math.min(POP_MAX_W, PW);
     const pw = this.popW;
-    this.pop = glass(this.hud, "Popup", pw, POP_H, { radius: 1.0, tint: new vec4(0.5, 0.54, 0.6, 0.28) });
+    this.pop = glass(this.hud, "Popup", pw, POP_H, { radius: 1.0, tint: SMOKE });
     // On top of the "show how" button; above the pane when it is open (kept clear of the Options button).
     this.popLowY = this.expandY + EXP_H / 2 + 0.4 + POP_H / 2;
     this.popHighY = Math.min(panelY + PANEL_H / 2 + 0.45 + POP_H / 2, this.knobY - R_OUT - 0.9 - POP_H / 2);
@@ -1349,7 +1350,7 @@ export class SignCheckController extends BaseScriptComponent {
     this.voiceLowY = this.expandY + EXP_H / 2 + 0.4 + VOICE_H / 2;
     this.voiceHighY = Math.min(panelY + PANEL_H / 2 + 0.45 + VOICE_H / 2, this.knobY - R_OUT - 0.9 - VOICE_H / 2);
     const vw = Math.min(VOICE_MAX_W, pw);
-    this.voice = glass(this.hud, "VoicePanel", vw, VOICE_H, { radius: 1.0, tint: new vec4(0.5, 0.54, 0.6, 0.28) });
+    this.voice = glass(this.hud, "VoicePanel", vw, VOICE_H, { radius: 1.0, tint: SMOKE });
     setLocal(this.voice.obj, 0, this.voiceLowY, 0.3);
     this.voiceTag = this.TL(this.voice.obj, "VoiceTag", "", 0.3, -vw / 2 + 0.6, VOICE_H / 2 - 0.5, vw - 1.2, { color: MINT });
     const waveW = vw - 1.6;
@@ -1710,7 +1711,7 @@ export class SignCheckController extends BaseScriptComponent {
   private buildKnob(): void {
     const root = child(this.hud, "KnobRoot");
     setLocal(root, this.knobX, this.knobY, 0.3);
-    glass(root, "KnobOuter", R_OUT * 2, R_OUT * 2, { radius: R_OUT, rim: 0.12, tint: new vec4(0.6, 0.64, 0.7, 0.2) });
+    glass(root, "KnobOuter", R_OUT * 2, R_OUT * 2, { radius: R_OUT, rim: 0.12, tint: FROST });
     this.knobInner = glass(root, "Knob", R_IN * 2, R_IN * 2, { radius: R_IN, rim: 0.16, tint: FROST });
     setLocal(this.knobInner.obj, 0, 0, 0.06);
     this.knobIcon = this.T(this.knobInner.obj, "KnobIcon", "•••", 0.6, { boxW: 3, color: MINT });
@@ -1724,7 +1725,7 @@ export class SignCheckController extends BaseScriptComponent {
     // Option bubbles (placed when the fan opens), drawn over everything else.
     this.menuRoot = child(this.hud, "OptionsRing");
     for (let i = 0; i < MAX_BUBBLES; i++) {
-      const g = glass(this.menuRoot, "Option" + i, BUB_R * 2, BUB_R * 2, { radius: BUB_R, rim: 0.14, tint: new vec4(0.45, 0.5, 0.56, 0.45) });
+      const g = glass(this.menuRoot, "Option" + i, BUB_R * 2, BUB_R * 2, { radius: BUB_R, rim: 0.14, tint: SMOKE });
       const icon = this.T(g.obj, "OptionIcon" + i, "", 0.5, { boxW: 2.2, color: MINT });
       setLocal(icon.getSceneObject(), 0, 0.42, 0.1);
       const lbl = this.T(g.obj, "OptionLabel" + i, "", 0.3, { boxW: 2.2, boxH: 0.9, wrap: true });
