@@ -1,191 +1,221 @@
-# Closer: handover and work list
+# Closer: handover (7 Dec 2026)
 
-Read this first if you're joining the project. It covers how to run Closer, where things live, and the remaining work with owners.
-For the product pitch, see [README.md](README.md). For the latest session notes, see [CONTINUE.md](CONTINUE.md).
+You're taking Closer over from here. Read this file top to bottom once; it's everything you need.
+Product pitch: [README.md](README.md). Session notes: [CONTINUE.md](CONTINUE.md). UI research and review: [docs/ui/](docs/ui/).
 
-**Owners**
-- **Teammate:** UI polish, turn-taking, Snap account / Specs voice (ASR).
-- **Ashfaq:** sign dictionary, layers 2 and 3.
-- **Both:** device test, demo video, submission.
+**Your three jobs, in order:**
+1. **Connect the Specs account** and get real speech and the device working (§5 A).
+2. **Redesign the turn-taking** so the Deaf partner can take part (§5 B). This is the biggest open problem.
+3. **Fix the remaining UI issues** (§5 C).
+
+---
+
+## 0. Where things stand
+
+**Works and is tested in Lens Studio (webcam preview):**
+- **Start and consent** → **your turn:**
+  - You speak; a live caption shows **Heard · is this right?**
+  - You hold **✓ Sign it**; nothing is registered until you confirm.
+- **Signs for any word:**
+  - 13 reviewed-style phrases in the bank;
+  - about 2,290 whole-word signs from the ASL-LEX 2.0 dictionary (CC BY 4.0), reached through word forms and synonyms;
+  - fingerspelling for everything else.
+
+  A sentence plays as a queue (LIKE, then COFFEE).
+- **Sign guide:**
+  - the step pane at the bottom shows the picture or outline and what to do;
+  - the target hand shape is drawn **on your own hand**, and your fingers turn green or amber;
+  - one sentence names the fix, next to a match meter.
+- **Their turn:** the partner fingerspells to the camera. Letters only appear when held steady (no guessing), and "?" means unclear. The wearer can Confirm, Delete letter or hand back with Your turn. Then **Sign MAYA back** coaches the wearer.
+- **Controls:** no pinch. Point your index finger at a button and hold about 0.75 s. Each screen has 2–3 main buttons plus **More ⋯**. Voice commands: "next", "done", "finish", "your turn", "sign it", "say again".
+- **Tests:** core 112/112 (`cd core && npm run check`); LEAF `l1-live-session`, `l2-live-letters` and `l3-practice` pass.
+
+**Not done or not verified:**
+- **Real Specs speech (AsrModule)** needs the Snap account sign-in. Until then we use a laptop speech bridge (§1 step 5).
+- **Nothing has run on the glasses yet.**
+- **Partner letters on the glasses** most likely won't work as-is (§5 A4).
+- **The Deaf partner can't see what Closer read** (§5 B).
+- **The guide hand on a real hand** has only been checked in maths and in the preview without a hand; it needs a real webcam check (§5 C1).
 
 ---
 
 ## 1. Get it running (about 15 minutes)
 
 1. **Clone** `https://github.com/ashfaqstu/closer` and open `closer.esproj` in **Lens Studio 5.25**.
-2. **Project Settings → Experimental APIs: ON.** The Lens polls a laptop speech server at `http://localhost`, and Lens Studio blocks plain `http://` without this setting. If it's off, the HUD says so in the top-left status line.
-3. **Scene:** `SignCheck` on. `Closer` and `InteractionKit` off; those are the older Specs build, see §6.
-4. **Preview:** device **SPECS 27** (or a phone device), input **Webcam**.
-   - With SPECS 27 + webcam, the Lens only draws and tracks a narrow middle strip, about 0.87 wide/high. That's expected.
-   - The log fills with `InteractionKit … 'startPoint' of undefined`. That's noise from the disabled Interaction Kit, not our code.
-5. **Laptop speech** (until Snap sign-in works, see work list C):
-   - Double-click `tools/local-speech/start-local-speech.cmd`. A console window opens and prints `heard: …` for every phrase.
-   - Close that window to stop it.
-   - It uses Windows' offline recognizer on the default mic and serves `http://localhost:8765/speech`.
-6. **Core tests:** `cd core && npm install && npm run check`. That runs typecheck plus Vitest; 97/97 pass.
-7. **Lens tests (LEAF):**
-   - Open the LEAF panel and make sure Preview 1 is running (not paused).
-   - Run `l1-live-session`, `l2-live-letters`, `l3-practice`. All pass as of 7 Dec.
-   - The first run after a recompile sometimes reports "timed out". Run it again.
+2. **Project Settings → Experimental APIs: ON** (already saved in the project). Needed only for the laptop speech bridge (`http://localhost`).
+3. **Scene:** `SignCheck` on; `Closer` and `InteractionKit` off (they are the older Specs build, §8).
+4. **Preview:** device SPECS 27 (or a phone device), input **Webcam**.
+   - With SPECS 27, the Lens only draws a middle strip about 0.87 wide/high. That's expected.
+   - `InteractionKit … 'startPoint' of undefined` spam in the log is noise from the disabled Interaction Kit (§5 C6).
+5. **Laptop speech** (only until AsrModule works):
+   - Double-click `tools/local-speech/start-local-speech.cmd`. A window prints `heard: …` for every phrase.
+   - Close the window to stop it.
+6. **Core tests:** `cd core && npm install && npm run check`.
+7. **LEAF tests:**
+   - Open the LEAF panel, keep Preview 1 running, and run L1, L2, L3.
+   - The first run after a recompile sometimes says "timed out"; run it again.
+8. **Screenshots of any screen without a webcam:**
+   - Set the **`devScreen`** input on the SignCheck script (Inspector) to one of `idle`, `consent`, `listen`, `menu`, `heard`, `sentence`, `outline`, `name`, `ghost`, `practice`, `them`, `unclear`, `confirmed`.
+   - Capture the screen.
+   - **Set it back to empty before saving.**
 
-### Try it by hand
+## 2. How it works (for the wearer)
 
-Raise a hand. A ring follows your index fingertip. **Point at a button and hold** (index finger straight, about 0.75 s, a fill runs across it). No pinching. The main buttons sit along the bottom; everything else is under **More ⋯**. Research behind the design: [docs/ui/UX_RESEARCH.md](docs/ui/UX_RESEARCH.md).
+- **Top:**
+  - a chip with **YOUR TURN** (mint) or **THEIR TURN** (amber) and a status line;
+  - the conversation on the left;
+  - what to do next on the right.
+- **Middle:** only the hand guide.
+- **Bottom:** the main buttons, then the step pane, voice caption or partner letters.
+- **A turn:**
+  1. Start → I agree.
+  2. Speak → hold ✓ Sign it.
+  3. Follow the steps (say "next" to skip).
+  4. Say "finish" (or hold Their turn).
+  5. The partner fingerspells → hold Confirm.
+  6. Sign their name back.
 
-1. **Start** → **I agree**. The camera and mic only start after this.
-2. **Your turn:** say something ("my name is Rafi").
-   - It appears live in the caption, then as **HEARD · is this right?**
-   - Hold **✓ Sign it** or say "sign it" to register it. Hold **Say again** or say "say again" to drop it.
-   - Nothing is registered until you confirm.
-3. The **step pane** at the bottom teaches it one step at a time:
-   - Left: the picture of the current step.
-   - Right: step n of m, what to do, and a **live line**: calibrate %, "Move left / closer", the checker's fix, or "✓ hold it".
-   - The **target hand shape is drawn on your own hand** (it follows your wrist and size). Your fingers turn green when right and amber when wrong, and the pane names the one fix ("Fold your ring finger down") with a match meter. No calibration.
-   - Say "next" to skip a step.
-4. Say **"finish"** (or hold **Their turn**) to hand over.
-   - Your partner fingerspells toward the camera. Letters appear only when held steady; otherwise "Unclear".
-   - Confirm with ✓, then **Sign MAYA back** coaches you through their name.
-
-### Screenshots without a webcam
-
-`DEV_SHOW` near the top of `SignCheckController.ts` jumps straight to a screen in the hidden preview:
-
-`consent`, `listen`, `heard`, `you`, `name`, `letters`, `ghost`, `practice`, `unclear`, `them` (anything else = after confirm)
-
-Set it, recompile, capture, then **set it back to `""` before committing**.
-
----
-
-## 2. Where things live
+## 3. Where things live
 
 | Path | What |
 |---|---|
-| `core/src/` | The conversation brain, plain TypeScript, unit-tested. **Edit here, then run `npm run sync:lens`**, which copies it to `Assets/Scripts/CloserCore/`. Never edit the copy. |
-| `core/src/conversation.ts` | State machine: phases (idle / consent / active / paused / stopped), **turns** (wearer / partner), mode (`speech_to_sign` / `fingerspelling_to_text`), commands, thread |
-| `core/src/phrases.ts` + `data/phraseBank.ts` | Speech → sign card resolver (exact, aliases, ambiguous, unmatched → fingerspell candidates). **The dictionary work goes here.** |
-| `core/src/handshape.ts` | Letter rules A–Z (`HANDSHAPE_RULES`, `checkLetter`, `recognizeLetter`); partner reading is limited to `SUPPORTED_HANDSHAPES` (11 letters) |
-| `core/src/letterBuffer.ts`, `liveLetters.ts` | No-guess letter buffer for the partner's fingerspelling |
-| `Assets/Scripts/SignCheck/SignCheckController.ts` | **The Lens** (~2,400 lines): HUD build, render, pinch / Options menu, speech (laptop bridge + AsrModule), heard → confirm, step pane, coach, ghost-hand calibration |
-| `Assets/Scripts/SignCheck/GhostHand.ts` | Wireframe target hand built from the letter rules, plus your fingertip dots |
-| `Assets/Scripts/SignCheck/Glass.ts`, `Assets/Scripts/Closer/Look.ts` | Frosted panel helper; colours, labels, text scale |
-| `Assets/SignCheck/Handshapes/` | 26 letter pictures (SVG sources in `HandshapeSvg/`, generator `tools/handshapes/make_svgs.py`) |
-| `Assets/Tests/Leaf/` | LEAF scenarios. `LiveLeaf.ts` = helpers (it sets a test calibration); L1–L3 = Closer Live; C1–C6 = old Specs build |
-| `tools/local-speech/` | Laptop speech bridge (testing only, not for the published Lens) |
-| `docs/BUILD_STORY.md` | Log of every Snap tool used, with real numbers (Devpost wants this) |
+| `core/src/` | The conversation brain: plain TypeScript, unit-tested. **Edit here, then `npm run sync:lens`**, which copies it to `Assets/Scripts/CloserCore/`. Never edit the copy. |
+| `core/src/conversation.ts` | State machine: phases, **turns** (wearer / partner), modes, commands, thread, `signWord` / `fingerspellWord` |
+| `core/src/phrases.ts` | Resolver: **phrase bank → word forms / synonyms (`wordForms.ts`) → ASL-LEX (`dictionary.ts`, data `data/aslLex.ts`) → fingerspell**; `contentWords` for sentences |
+| `core/src/handshape.ts` | Letter rules A–Z, `checkLetter` (per-finger checks plus fix text), partner reading (11 letters) |
+| `core/src/letterBuffer.ts`, `liveLetters.ts` | No-guess buffer for the partner's letters |
+| `Assets/Scripts/SignCheck/SignCheckController.ts` | **The Lens:** HUD, turn chip, point-and-hold dock + More sheet (`DOCK`, `updateDock`, `renderDock`), speech (laptop bridge + AsrModule, Heard → confirm), sentence queue (`syncPlan`), step pane (`renderStep`), hand guide (`updateGhost`) |
+| `Assets/Scripts/SignCheck/GhostHand.ts` | Hand poses for letters and every ASL-LEX hand shape, `anchorPose` (lays the pose on your hand), `shapeChecks`, `HandView` (draws a hand) |
+| `Assets/Scripts/SignCheck/Glass.ts`, `Assets/Scripts/Closer/Look.ts` | Panel look, colours, labels, text scale |
+| `Assets/Tests/Leaf/` | LEAF scenarios (L1–L3 = this build) |
+| `tools/local-speech/` | Laptop speech bridge (testing only) |
+| `tools/dictionary/build_dictionary.py` | Regenerates the ASL-LEX data |
+| `docs/ui/` | UI sheet, scored review against the spec, UX research |
+| `docs/BUILD_STORY.md` | Log of each Snap tool used (Devpost wants it) |
 
-**Rules we keep:**
-- **No guessing.** Partner letters only go through `LetterBuffer`. Sign cards only come from reviewed data (or are clearly badged as unreviewed). No AI invents a sign.
-- Speech is registered only after the wearer confirms.
+## 4. Rules we keep
+
+- **No guessing.** Partner letters only go through `LetterBuffer`. Signs come from the bank or ASL-LEX, badged as drafts until a Deaf signer reviews them. No AI invents a sign.
+- Speech registers only after the wearer confirms.
 - Nothing is recorded. Stop clears everything.
-- Log each Snap tool use in `docs/BUILD_STORY.md`.
-- Don't commit `DEV_SHOW` set to anything other than `""`.
-- Never touch `Cache/`.
+- **No pinch and no knob**: the user rejected both. New controls go in the dock (`DOCK` per screen) or under More.
+- Keep the middle of the view clear.
+- Log Snap tool use in `docs/BUILD_STORY.md`. `devScreen` and `DEV_SHOW` stay empty in commits. Never touch `Cache/`.
 
 ---
 
-## 3. Work list
+## 5. Work list
 
-Each item has a done-when check. Tick them off in this file as you go.
+### A. Specs account and the device (do this first)
 
-### A. UI (teammate)
+The Lens has two speech paths, chosen by the **`useLaptopSpeech`** input on the SignCheck script:
+- **on:** laptop bridge, for testing;
+- **off:** **AsrModule**, the real Specs speech.
 
-**Start with [docs/ui/UI_REVIEW.md](docs/ui/UI_REVIEW.md)**: a scored review of every screen against the spec, with the screen sheet [docs/ui/closer-ui-sheet.png](docs/ui/closer-ui-sheet.png). The `devScreen` input on the SignCheck script opens any screen for screenshots.
+AsrModule only works when Lens Studio is signed in to a Snap account and online. Otherwise you get `speech error 2` (Unauthenticated), and the chip says "Speech unavailable".
 
-- [ ] **A1. Text under the glass highlight.** The top highlight of each glass panel overlaps the first text line (the `StepPanel` step line, the `VoicePanel` tag). Fix in `Glass.ts`: shorten or soften the highlight, or move it up. *Done when:* the `ghost` and `heard` DEV_SHOW captures read cleanly.
-- [ ] **A2. Small text.** The status, conversation and hint texts (cap 0.30–0.34) are hard to read on the device. Raise the minimum to about 0.38 without overlapping. *Done when:* everything is readable on Specs at arm's length, and Options → Text S/M/L still fits.
-- [ ] **A3. Missing glyphs.** The font has no ✗ (removed from "Say again"). Check every symbol we use (▲ ▼ ✓ ● ○ ← → ↑ ↓ ⌫ « » …) and swap the missing ones for text or icons. *Done when:* no blank boxes on any screen.
-- [ ] **A4. Step pane at large text size.** At Text L, `StepDo` (2 lines) and `StepLive` can overflow. *Done when:* the longest rule text (letter E or X) fits at L.
-- [ ] **A5. Their-turn screen.** Partner letters show in the pop-up (`SpellPanel`, tiles). Give it the same clear treatment as the step pane: big letters, an obvious unclear "?" tile, ✓ Confirm reachable by pinch. *Done when:* a first-time user can confirm MAYA without help.
-- [ ] **A6. Turn banner.** Whose turn it is only shows in the small top-left status. Add a clear YOUR TURN / THEIR TURN indicator, with colour, at the top. *Done when:* someone watching the video can always tell whose turn it is.
-- [ ] **A7. Heard state layout.** While "Heard" waits, the "▲ Show how" button is still visible under the voice panel. Hide it or move it. Make sure **✓ Sign it** is easy to pinch (it's the main action). *Done when:* pinch success is at least 9/10 on the webcam.
-- [ ] **A8. Ghost hand on a real hand.** Check that the wireframe size and position match your hand after calibration, mirrored for the left hand. Tune `GHOST_DEFAULT` and the move thresholds (`±0.6` palm, `1.18 / 0.85` distance) in `updateGhost`. *Done when:* following the hints puts your hand inside the outline.
-- [ ] **A9. Log noise.** Interaction Kit throws `startPoint` errors every frame in webcam mode. Find out why (the IK root is disabled but its scripts still run?) and stop it. *Done when:* a 10-second run shows no repeating errors.
-
-### B. Turns (teammate)
-
-Turn logic lives in `core/src/conversation.ts`. The Lens side is `voiceCommand`, `heardFinal` and `contextAction` in the controller. Add a Vitest test for every rule you change.
-
-- [ ] **B1. Hand back from the partner.** Today the turn comes back to the wearer only when the wearer confirms the partner's word (✓) or uses Options → Your turn. The Deaf partner has no way to say "done". Pick one:
-  - the partner holds an open palm still for about 1 s (we already detect an open hand for calibration);
-  - a "your turn" button on the wearer's side that is easy to reach.
-
-  *Done when:* the partner can end their turn without the wearer touching Options.
-- [ ] **B2. "finish" while signing.** Today, saying "finish" mid-word hands over at once. Decide whether that should first ask "Stop signing RAFI and hand over?", then make it consistent for voice and Options. *Done when:* the conversation test covers it.
-- [ ] **B3. Mic and camera per turn.** Check the capture flags on every turn change: mic on for your turn, camera reading the partner on their turn, both off when paused or stopped. Speech heard on their turn currently goes straight to the conversation (no Heard / confirm step). Decide what should happen with it. *Done when:* a test checks every transition and the HUD status matches.
-- [ ] **B4. Empty and timeout cases.** Decide what happens if nothing is said or signed for about 30 s (prompt, auto-pause?), or the partner's word stays unclear. *Done when:* each case has a defined behaviour and a test.
-- [ ] **B5. Thread.** The conversation thread (top-left) keeps the last 3 items. Check that it reads in the right order across many turns, and that pin / repeat still work. *Done when:* LEAF L1 is extended with a 3-turn exchange.
-
-### C. Snap account and Specs voice (teammate)
-
-The Lens has two speech paths, chosen by the `useLaptopSpeech` input on the `SignCheck` script:
-- **On (default):** the laptop bridge, for testing.
-- **Off:** **AsrModule**, the real Specs speech-to-text. It only works when Lens Studio is signed in to a Snap account and online. Without sign-in it fails with error 2 = `Unauthenticated`, and the HUD says "Speech unavailable".
-
-- [ ] **C1. Sign in** to Lens Studio (top right) with the team Snap account, and make sure it's a developer account with Specs access. *Done when:* Lens Studio shows the account and the Specs device can pair.
-- [ ] **C2. Use AsrModule in the preview.** Turn `useLaptopSpeech` off. Start → I agree → speak. *Done when:* the log shows `[Closer] speech: listening` then `heard (final)`, and the Heard → ✓ Sign it flow works. Tune `silenceUntilTerminationMs` (1200 now) if phrases get cut off.
-- [ ] **C3. On the device.** Push to Specs (Preview → Send to Spectacles, or the LEAF device run). Check:
-  - mic permission;
-  - speech in a noisy room;
-  - that "next", "finish", "sign it" and "say again" work as commands.
-
-  *Done when:* the full loop (speak → confirm → sign → finish → partner spells → confirm) works on the glasses.
-- [ ] **C4. Before publishing.**
-  - Turn **Experimental APIs off** (Lenses with them can't be published).
-  - Set `useLaptopSpeech` off.
-  - Make sure nothing calls `localhost`.
+- [ ] **A1. Sign in** (top right of Lens Studio) with the team Snap account, a developer account with Specs access. Pair the Specs. *Done when:* the account shows in Lens Studio and the device pairs.
+- [ ] **A2. AsrModule in the preview.**
+  - Set `useLaptopSpeech` off, then Start → I agree → speak.
+  - The log should show `[Closer] speech: listening`, then `heard (final)`, and **Heard → ✓ Sign it** works.
+  - If phrases get cut off, tune `silenceUntilTerminationMs` (1200 now).
+- [ ] **A3. On the glasses.**
+  - Push to Specs and check: mic permission; speech in a noisy room; the voice commands; that point-and-hold works with real hand tracking.
+  - Check `DWELL_S`: 0.75 s may feel slow or fast.
+  - Snap's standard on device is **poke** (index-finger press). If it feels better, add poke as a second way to press the same buttons.
+- [ ] **A4. Partner letters on the glasses.**
+  - In the webcam preview, 3D hand tracking sees any hand. On Specs, hand tracking is built for the **wearer's own** hands, so it most likely won't read the partner's hand.
+  - Check this first. If it doesn't work, the path is CameraModule frames plus a hand-landmark model (ROADMAP T10), which is a bigger job.
+  - For the demo, partner reading can stay on the webcam preview, labelled as such.
+- [ ] **A5. Before publishing.**
+  - Experimental APIs **off**.
+  - `useLaptopSpeech` **off**.
+  - Nothing calls `localhost`.
+  - `devScreen` empty.
 
   *Done when:* Lens Studio's publish check passes.
 
-### D. Sign dictionary (Ashfaq) — layers 1–3 done 7 Dec
+### B. Turn-taking (the big open problem)
 
-Resolver order (`core/src/phrases.ts`): **(1) phrase bank → (2) word forms / synonyms → (3) ASL-LEX dictionary → fingerspelling**.
+**The problem:** only the wearer sees the HUD. The Deaf partner can't see which letters Closer read, so they can't fix a wrong letter, confirm their word, or say "I'm done". Today the wearer does all of that for them, which is unclear for both people.
 
-- [x] **D1. Layer 2: word forms and synonyms.** `core/src/wordForms.ts`:
-  - plurals, -ing / -ed / -er / -ly, irregular verbs ("went" → go);
-  - a synonym table ("mom" → mother, "restroom" → bathroom, "thanks" → thank you).
+Rules: turn logic goes in `core/src/conversation.ts` (with a Vitest test per rule); Lens side in `voiceCommand`, `heardFinal`, `contextAction` and the `DOCK` map.
 
-  Used only when the result is a word we have.
-- [x] **D2. Common words.** Covered by layer 3: coffee, water, eat, where, good, friend, family, work, home, now, later… all come from ASL-LEX. The bank stays for whole phrases, names and face markers.
-- [x] **D3. Layer 3: ASL-LEX 2.0.**
-  - `tools/dictionary/build_dictionary.py` downloads `signdata.csv` from OSF (licence CC BY 4.0, credited in README) and generates `core/src/data/aslLex.ts`: 2,280 words, 182 KB.
-  - `core/src/dictionary.ts` turns the coding into plain words (hand shape, where, movement, one or two hands). It adds "(X)" when the hand shape matches one of our letter pictures, so the picture and wireframe appear.
-  - Cards are badged **DICTIONARY DRAFT · ASL-LEX 2.0**. Palm and face aren't in the data and are marked as such.
-  - Single words resolve straight to a card. In a sentence, Options offers **Sign X** for words that have a sign and **Fingerspell X** for the rest.
-  - Tests: `core/tests/dictionary.test.ts` (12 tests) and LEAF L1 (coffee → sign; kubo → fingerspell).
-- [ ] **D4. Review.** Ask a fluent Deaf signer to check the bank and the most-used dictionary cards. Mark reviewed ones `review.status: 'reviewed'`; dictionary wording fixes go in the label tables in `core/src/dictionary.ts`. *Done when:* the demo phrases show "Reviewed".
-- [ ] **D5. Whole sentences.** "I like coffee" currently asks you to pick one word at a time. Next step: turn it into a queue of steps (LIKE sign, then COFFEE sign) in the step pane. That means `Guide` in the controller needs to hold a list of steps, not one sign plus one word. *Done when:* a 3-word sentence plays as three steps.
-- [ ] **D6. Reference media.** ASL-LEX has reference videos at https://osf.io/pa92y/. A short clip or still per sign would fill in the missing palm and face. Check its licence first.
+Options, cheapest first. **The recommendation is B1 + B2 for the demo, B3 later.**
 
-### E. Finish (both)
+- [ ] **B1. Read it back to them (uses what exists).**
+  - After the partner spells, the wearer shows the word back by fingerspelling it ("Sign MAYA back" already coaches this).
+  - Make that the default next step, with a clear prompt to the wearer: "Show them M-A-Y-A, then watch for a nod."
+  - Add an easy **"Not right, again"** button that clears the letters and returns to their turn.
 
-- [ ] **E1.** Full loop on Specs (C3) plus all LEAF tests green; re-run C1–C5 only if you switch to the Specs build.
-- [ ] **E2.** Demo video under 3 minutes: start + consent → speak → Heard → ✓ Sign it → step pane + wireframe → finish → partner spells MAYA (one unclear letter) → confirm → Sign MAYA back → Stop. Upload as a public YouTube video.
-- [ ] **E3.** README: update "Status" and "Limits" (11 partner letters, unreviewed signs, laptop speech vs AsrModule) and add screenshots.
-- [ ] **E4.** Devpost: description from README; make the repo public or invite the judges (see `docs/COMPETITION.md`); submit before the deadline.
+  *Done when:* a wrong read can be caught and redone in under 10 s without menus.
+- [ ] **B2. Partner gestures the camera can see** (webcam now, A4 on device). The partner's hand is already tracked on their turn (`handFeatures`), so add:
+  - **open palm held about 1 s** → "I'm done" (confirm the word and hand the turn back);
+  - **thumbs-up** → confirm;
+  - **a side-to-side wave** → delete the last letter.
+
+  Tell the partner the three gestures on the consent screen. Keep them out of the letter stream: a gesture must not also be read as a letter.
+
+  *Done when:* the partner can finish, confirm and correct without the wearer touching anything.
+- [ ] **B3. A partner-facing screen** (later). A phone or tablet on the table (or a second Specs) shows the partner the letters Closer reads, live, with big Confirm / Delete buttons. On Snap this could be a Connected Lens session, or a small web page fed by the Lens. It's the most complete fix but the most work.
+- [ ] **B4. Smoother hand-over.**
+  - When the wearer stops talking and a hand appears facing them, offer **Their turn?** as the main button.
+  - When the partner's word is confirmed, switch back automatically (already the case).
+  - Decide what "finish" does mid-sign (ask first?). Add timeouts: ~30 s with nothing → a gentle prompt.
+
+  *Done when:* every transition has a test.
+- [ ] **B5. Thread.** Check the conversation list (top left) stays right across many turns, along with pin and repeat. Extend LEAF L1 with a 3-turn exchange.
+
+### C. UI
+
+Start from [docs/ui/UI_REVIEW.md](docs/ui/UI_REVIEW.md) (scored per spec area, with an update after the redesign) and [docs/ui/UX_RESEARCH.md](docs/ui/UX_RESEARCH.md).
+
+- [ ] **C1. Guide hand on a real hand.** On the webcam, check that the outline sits on your hand, follows it, and is mirrored correctly for the left hand. Tune the thickness and fade in `updateGhost`.
+- [ ] **C2. Point-and-hold.** Check that no button fires by accident while signing. If one does, raise `DWELL_S`, or only count dwell when the hand is still. Check the More sheet closes on its own (`MENU_IDLE_S`).
+- [ ] **C3. Dictionary badge in the step pane** ("DRAFT · ASL-LEX"); it currently only shows in the hidden help pane.
+- [ ] **C4. Missing glyphs:** check every symbol (✓ ⋯ ● ○ ← → …) renders on device; swap any blank ones for text.
+- [ ] **C5. Spec settings not built yet:** Contrast Dark / Light, Card position Low / Mid (put them under More). Make sure Text S / M / L still fits the step pane at L.
+- [ ] **C6. Log noise:** stop the Interaction Kit `startPoint` errors in webcam mode.
+- [ ] **C7. On your turn with nothing to sign,** the main button is "Nice to meet you" (a phrase shortcut), which reads oddly. Consider a phrase picker or a "Phrases" button instead.
+
+### D. Sign dictionary (mostly done; later)
+
+- [ ] **D1. Deaf review** of the phrase bank and the most-used ASL-LEX cards; mark reviewed ones `review.status: 'reviewed'`. Dictionary wording lives in the label tables in `core/src/dictionary.ts`.
+- [ ] **D2. Reference media:** ASL-LEX videos at https://osf.io/pa92y/ would fill in palm and face. Check the licence first.
+
+### E. Finish
+
+- [ ] **E1.** Full loop on Specs (A3), with all tests green.
+- [ ] **E2.** Demo video under 3 minutes:
+  1. start + consent;
+  2. speak → Heard → ✓ Sign it;
+  3. the guide on your hand;
+  4. finish → partner spells MAYA (one unclear letter) → confirm;
+  5. sign it back;
+  6. Stop.
+
+  Upload it as a public YouTube video.
+- [ ] **E3.** README: update the Status and Limits sections and add screenshots from `docs/ui/`.
+- [ ] **E4.** Devpost: description from the README. Make the repo public or invite the judges (`docs/COMPETITION.md`), then submit.
 
 ---
 
-## 4. Known limits
+## 6. Known limits
 
-These are honest constraints, not bugs:
-- **Partner reading covers 11 letters:** A B F I L M R U V W Y. The other letters look too alike to the webcam.
-- **The wearer is coached on all 26 letters.** J and Z show a motion arrow, but the motion itself isn't checked.
-- **Whole signs:** the 13-phrase bank plus about 2,280 ASL-LEX words. Their wording is generated from the research coding and needs Deaf review (D4). Palm and face aren't coded. Anything else is fingerspelled.
-- **Laptop speech** (System.Speech) is for testing only and is weak with names. Real speech is AsrModule after sign-in.
+- **Partner reading:** 11 letters (A B F I L M R U V W Y). The rest look too alike to a camera. On the glasses, see A4.
+- **The wearer is coached on all 26 letters.** J and Z show a motion arrow, but the motion isn't checked.
+- **Whole signs:** 13 bank phrases plus about 2,290 ASL-LEX signs. The wording is generated from the research coding and is a draft until a Deaf signer reviews it; palm and face aren't coded.
+- **The laptop speech bridge** is for testing only.
 
-## 5. Debugging tips
+## 7. Debugging
 
 - **Logs:** `%LOCALAPPDATA%/Snap/Lens Studio/logs/LensStudioLog-*.txt`. Useful prefixes:
-  - `[Closer] heard (laptop): "…" (confidence …)`, `heard, waiting for confirm`, `confirmed (pinch|voice|options)`;
-  - `[SignCheck] see: …` (what the hand looks like);
-  - `[SignCheck] pointing at …` and `pinch …`.
-- **Check the laptop bridge directly:** open `http://localhost:8765/speech` in a browser. `seq` goes up for each finished phrase.
-- **A pinch that does nothing:** the log says `pinch (not on the options)`. The fingertip slid off the button while closing. Targets remember the last hover for 0.6 s (`PINCH_MEMORY_S`).
+  - `[Closer] heard (laptop): final "…", live "…"`, `heard, waiting for confirm`, `confirmed (…)`;
+  - `[SignCheck] pointing at …`, `held → …` (button presses);
+  - `[SignCheck] sentence → …`, `guide: …`, `see: …` (what the hand looks like);
+  - `error in update (kept running)`: a caught bug, so look here first.
+- **Laptop speech:** open `http://localhost:8765/speech` in a browser; `seq` goes up for each phrase.
 
-## 6. The older Specs build
+## 8. The older Specs build
 
-`Assets/Scripts/Closer/` is the first build for the SPECS Interactive preview, with a scripted partner (LEAF C1–C6). It shares `core/`. To run it:
-- enable the `Closer` and `InteractionKit` roots and disable `SignCheck`;
-- set the preview to SPECS Interactive.
-
-Closer Live (`SignCheck`) is the build we're shipping.
+`Assets/Scripts/Closer/` is the first build (scripted partner, LEAF C1–C6). It shares `core/`. To run it, enable the `Closer` and `InteractionKit` roots, disable `SignCheck`, and set the preview to SPECS Interactive. **Closer Live (`SignCheck`) is the build we ship.**
