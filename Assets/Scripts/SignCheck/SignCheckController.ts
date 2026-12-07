@@ -1346,8 +1346,9 @@ export class SignCheckController extends BaseScriptComponent {
     const pw = this.popW;
     this.pop = glass(this.hud, "Popup", pw, POP_H, { radius: 1.0, tint: SMOKE });
     // On top of the "show how" button; above the pane when it is open (kept clear of the Options button).
-    this.popLowY = this.expandY + EXP_H / 2 + 0.4 + POP_H / 2;
-    this.popHighY = Math.min(panelY + PANEL_H / 2 + 0.45 + POP_H / 2, this.knobY - R_OUT - 0.9 - POP_H / 2);
+    // Bottom slot (same place as the step pane): the middle of the view stays clear.
+    this.popLowY = -H + EDGE + POP_H / 2;
+    this.popHighY = this.popLowY;
     setLocal(this.pop.obj, 0, this.popLowY, 0.3);
     const pl = -pw / 2 + 0.6;
     this.popTag = this.TL(this.pop.obj, "PopTag", "", 0.32, pl, POP_H / 2 - 0.55, pw - 1.2, { color: MINT });
@@ -1368,8 +1369,8 @@ export class SignCheckController extends BaseScriptComponent {
     this.pop.obj.enabled = false;
 
     // ── voice panel (same spot as the pop-up): live caption + waveform ──
-    this.voiceLowY = this.expandY + EXP_H / 2 + 0.4 + VOICE_H / 2;
-    this.voiceHighY = Math.min(panelY + PANEL_H / 2 + 0.45 + VOICE_H / 2, this.knobY - R_OUT - 0.9 - VOICE_H / 2);
+    this.voiceLowY = -H + EDGE + VOICE_H / 2; // bottom slot, like the step pane
+    this.voiceHighY = this.voiceLowY;
     const vw = Math.min(VOICE_MAX_W, pw);
     this.voice = glass(this.hud, "VoicePanel", vw, VOICE_H, { radius: 1.0, tint: SMOKE });
     setLocal(this.voice.obj, 0, this.voiceLowY, 0.3);
@@ -1811,15 +1812,16 @@ export class SignCheckController extends BaseScriptComponent {
     this.renderStatus(screen);
     this.renderStep(screen);
     // While a step is up, the bottom pane says everything: no instruction pane, no expand button.
-    const collapsible = (screen === "you" || screen === "them" || screen === "practice") && !this.stepOn;
+    // Only consent opens the big pane by itself; everywhere else it waits for a pinch, so the middle stays clear.
+    const collapsible = screen !== "consent" && !this.stepOn;
     const g0 = this.guide;
     // Something heard waits for a yes: keep the view clear around the confirm buttons.
     const waiting = !!this.heard && screen === "you" && !(g0 && !g0.done);
     const open = !this.stepOn && !waiting && (!collapsible || this.detailsOpen);
     this.show(this.guidePanelObj, open);
-    this.show(this.expandBtn.obj, collapsible);
+    this.show(this.expandBtn.obj, collapsible && !waiting);
     if (collapsible) {
-      const what = screen === "them" ? "tips" : "how to sign it";
+      const what = screen === "them" ? "tips" : screen === "you" || screen === "practice" ? "how to sign it" : "details";
       this.put(this.expandLabel, this.detailsOpen ? "▼ Hide" : this.hover === "expand" ? "Pinch to expand" : `▲ Show ${what}`);
     }
     setLocal(this.pop.obj, 0, open ? this.popHighY : this.popLowY, 0.3);
