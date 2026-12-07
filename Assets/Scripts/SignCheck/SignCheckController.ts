@@ -262,6 +262,10 @@ export class SignCheckController extends BaseScriptComponent {
   @input
   hudDistance: number = 45;
 
+  /** DEV ONLY: open on one screen for a layout screenshot (see devShow); leave empty. */
+  @input
+  devScreen: string = "";
+
   @input
   @allowUndefined
   matchSound: AudioTrackAsset;
@@ -386,6 +390,8 @@ export class SignCheckController extends BaseScriptComponent {
     progress: Text; todo: Text; live: Text; more: Text; checks: Text[]; holdBar: RoundedRectangle; holdObj: SceneObject; holdX0: number; holdW: number;
   };
   private stepOn = false;
+  /** DEV ONLY: keep the options open for a screenshot. */
+  private devHoldMenu = false;
   private stepGhost: GhostHandView;
   private stepGhostShape = "";
   /** A sentence with no whole phrase: one sign (or fingerspelling) per word, in order. */
@@ -517,9 +523,10 @@ export class SignCheckController extends BaseScriptComponent {
       }
     });
     print(`[SignCheck] ready · Closer Live · readable letters ${LIVE_LETTERS}`);
-    if (DEV_SHOW) {
+    const show = DEV_SHOW || this.devScreen;
+    if (show) {
       const ev = this.createEvent("DelayedCallbackEvent");
-      ev.bind(() => this.devShow(DEV_SHOW));
+      ev.bind(() => this.devShow(show));
       ev.reset(0.5);
     }
   }
@@ -532,11 +539,21 @@ export class SignCheckController extends BaseScriptComponent {
       for (const end = t + ms; t < end; t += 66)
         this.convo.observeLetter(vis ? { t, handVisible: true, quality: "ok", letter: l, confidence: l ? 0.9 : 0 } : { t, handVisible: false });
     };
-    if (screen === "practice") return void this.press("PractiseButton");
+    const cal = () => (this.cal = { d0: 40, x: 0, y: -3.4, s: 2.4 });
+    if (screen === "idle") return;
+    if (screen === "practice") return void (cal(), this.press("PractiseButton"));
     this.press("StartButton");
     if (screen === "consent") return;
     this.press("AgreeButton");
     if (screen === "listen") return;
+    if (screen === "menu") {
+      this.devHoldMenu = true;
+      this.menuScreen = this.screenFor();
+      return void this.setMenu(true, "dev");
+    }
+    if (screen === "sentence") return void (cal(), this.heardFinal("I like coffee"), this.confirmHeard("dev"));
+    if (screen === "outline") return void (cal(), this.convo.signWord("friend"));
+    if (screen === "calibrate") return void this.convo.signWord("coffee");
     if (screen === "heard") return void this.heardFinal("I like coffee", 0.42);
     if (screen === "dict") {
       this.cal = { d0: 40, x: 0, y: -3.4, s: 2.4 };
@@ -1106,7 +1123,7 @@ export class SignCheckController extends BaseScriptComponent {
     if (this.menuOpen) {
       const near = !!cur && Math.sqrt((cur.x - this.knobX) ** 2 + (cur.y - this.knobY) ** 2) <= this.ringRadius() + BUB_R + 2;
       this.menuIdle = near ? 0 : this.menuIdle + dt;
-      if (this.menuIdle > MENU_IDLE_S) this.setMenu(false, "hand away");
+      if (this.menuIdle > MENU_IDLE_S && !this.devHoldMenu) this.setMenu(false, "hand away");
     }
 
     if (!pinched) return;

@@ -2442,6 +2442,7 @@
   ScriptAsset: !<reference> d39b03ed-c9f9-42de-bd7a-ef79cb3d6443
   ScriptInputsDefault:
     hudDistance: true
+    devScreen: true
     optionsOffsetX: true
     optionsOffsetY: true
     useLaptopSpeech: true
@@ -2456,6 +2457,7 @@
       handTracker: !<reference.ObjectTracking3D> bf364097-59ae-49ba-825f-28d7e22a0c15
       handTrackerLeft: !<reference.ObjectTracking3D> 9cdc708d-7f42-4fa3-8019-645722bb5f26
       hudDistance: !<float> 45.000000
+      devScreen: ""
       matchSound: !<reference.AudioTrackAsset> 6df0af77-1840-485c-8c2d-b9c3b328c1bc
       doneSound: !<reference.AudioTrackAsset> d2f0b216-bd7f-48e6-abc4-1cf7e9280d8c
       optionsOffsetX: !<float> 0.000000

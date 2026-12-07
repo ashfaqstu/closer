@@ -89,6 +89,8 @@ Each item has a done-when check. Tick them off in this file as you go.
 
 ### A. UI (teammate)
 
+**Start with [docs/ui/UI_REVIEW.md](docs/ui/UI_REVIEW.md)**: a scored review of every screen against the spec, with the screen sheet [docs/ui/closer-ui-sheet.png](docs/ui/closer-ui-sheet.png). The `devScreen` input on the SignCheck script opens any screen for screenshots.
+
 - [ ] **A1. Text under the glass highlight.** The top highlight of each glass panel overlaps the first text line (the `StepPanel` step line, the `VoicePanel` tag). Fix in `Glass.ts`: shorten or soften the highlight, or move it up. *Done when:* the `ghost` and `heard` DEV_SHOW captures read cleanly.
 - [ ] **A2. Small text.** The status, conversation and hint texts (cap 0.30–0.34) are hard to read on the device. Raise the minimum to about 0.38 without overlapping. *Done when:* everything is readable on Specs at arm's length, and Options → Text S/M/L still fits.
 - [ ] **A3. Missing glyphs.** The font has no ✗ (removed from "Say again"). Check every symbol we use (▲ ▼ ✓ ● ○ ← → ↑ ↓ ⌫ « » …) and swap the missing ones for text or icons. *Done when:* no blank boxes on any screen.

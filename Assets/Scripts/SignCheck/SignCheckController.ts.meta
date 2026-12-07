@@ -30,6 +30,7 @@
   PackagePolicy: CanBeUnpacked
   ScriptInputsHidden:
     camera: false
+    devScreen: false
     doneSound: false
     handTracker: false
     handTrackerLeft: false
@@ -54,6 +55,7 @@
       handTracker: !<reference.ObjectTracking3D> 00000000-0000-0000-0000-000000000000
       handTrackerLeft: !<reference.ObjectTracking3D> 00000000-0000-0000-0000-000000000000
       hudDistance: !<float> 45.000000
+      devScreen: ""
       matchSound: !<reference.AudioTrackAsset> 00000000-0000-0000-0000-000000000000
       doneSound: !<reference.AudioTrackAsset> 00000000-0000-0000-0000-000000000000
       optionsOffsetX: !<float> 0.000000
@@ -70,6 +72,7 @@
     - // @input Component.ObjectTracking3D handTracker
     - // @input Component.ObjectTracking3D handTrackerLeft
     - // @input float hudDistance = 45
+    - // @input string devScreen
     - // @input Asset.AudioTrackAsset matchSound
     - // @input Asset.AudioTrackAsset doneSound
     - // @input float optionsOffsetX
