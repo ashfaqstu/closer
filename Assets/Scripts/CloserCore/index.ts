@@ -8,3 +8,5 @@ export * from './signPath';
 export * from './conversation';
 export * from './handshape';
 export * from './liveLetters';
+export * from './wordForms';
+export * from './dictionary';

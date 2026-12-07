@@ -2,6 +2,12 @@
  * Phrase resolver: English text -> an approved phrase card, a fingerspelling
  * fallback, or an honest "no match".
  *
+ * Three layers, in order: (1) the phrase bank (whole phrases, names, face
+ * markers); (2) word forms and synonyms (wordForms.ts: "names" → name,
+ * "mom" → mother) so more speech reaches layers 1 and 3; (3) the ASL-LEX
+ * dictionary (dictionary.ts) for single words the bank doesn't have.
+ * Anything left is offered for fingerspelling.
+ *
  * Rules this module enforces (spec §04, §06):
  * - Matching is deterministic. Nothing here generates sign content; it only
  *   chooses among cards that already exist in the phrase bank.
@@ -13,6 +19,8 @@
  */
 
 import { PathSpec } from './signPath';
+import { SignDictionary } from './dictionary';
+import { canonicalWord } from './wordForms';
 
 export type ReviewStatus = 'unreviewed' | 'reviewed' | 'rejected';
 
@@ -164,9 +172,14 @@ export function extractName(raw: string): string | null {
 export class PhraseResolver {
   private readonly bank: PhraseBank;
   private readonly opts: Required<ResolveOptions>;
+  private readonly dict: SignDictionary | null;
+  /** Every word used in the bank's phrases and aliases (layer 2 maps onto these). */
+  private readonly vocab: { [w: string]: true } = {};
 
-  constructor(bank: PhraseBank, options: ResolveOptions = {}) {
+  constructor(bank: PhraseBank, options: ResolveOptions = {}, dictionary: SignDictionary | null = null) {
     this.bank = bank;
+    this.dict = dictionary;
+    for (const p of bank.phrases) for (const t of [p.english, ...p.aliases]) for (const w of tokens(normalize(t))) this.vocab[w] = true;
     this.opts = {
       threshold: options.threshold !== undefined ? options.threshold : DEFAULTS.threshold,
       margin: options.margin !== undefined ? options.margin : DEFAULTS.margin,
@@ -189,9 +202,40 @@ export class PhraseResolver {
     return undefined;
   }
 
+  /** Layer 2: a word the bank or dictionary knows. */
+  private known = (w: string): boolean => !!this.vocab[w] || (!!this.dict && this.dict.has(w));
+
+  /** Layer 2 over a whole sentence: each unknown word replaced by its known form, if any. */
+  canonicalText(text: string): string {
+    return tokens(text)
+      .map((w) => canonicalWord(w, this.known) || w)
+      .join(' ');
+  }
+
+  /** A single word's sign: a one-word bank card first (layer 1), else the dictionary (layer 3). */
+  signFor(word: string): PhraseCard | null {
+    const w = canonicalWord(normalize(word), this.known);
+    if (!w) return null;
+    for (const c of this.usableCards()) {
+      if (c.takesName) continue;
+      if (normalize(c.english) === w || c.aliases.some((a) => normalize(a) === w)) return c;
+    }
+    return this.dictionaryCard(w);
+  }
+
+  /** Layer 3: the dictionary card for a word or short phrase, when unreviewed drafts may show. */
+  private dictionaryCard(text: string): PhraseCard | null {
+    if (!this.dict || !this.opts.allowUnreviewed) return null;
+    const whole = this.dict.card(text);
+    if (whole) return whole;
+    const content = tokens(text).filter((w) => STOP_WORDS.indexOf(w) === -1);
+    return content.length === 1 ? this.dict.card(content[0]) : null;
+  }
+
   resolve(rawText: string): Resolution {
     const text = normalize(rawText);
     if (text.length === 0) return { kind: 'empty' };
+    const canon = this.canonicalText(text);
 
     const cards = this.usableCards();
     const name = extractName(rawText);
@@ -213,10 +257,10 @@ export class PhraseResolver {
     const scored: { card: PhraseCard; confidence: number }[] = [];
     for (const card of cards) {
       if (card.takesName) continue;
-      let best = score(text, normalize(card.english));
-      for (const alias of card.aliases) {
-        const s = score(text, normalize(alias));
-        if (s > best) best = s;
+      let best = 0;
+      for (const phrase of [card.english, ...card.aliases]) {
+        const p = normalize(phrase);
+        best = Math.max(best, score(text, p), canon !== text ? score(canon, p) : 0);
       }
       if (best > 0) scored.push({ card, confidence: best });
     }
@@ -224,6 +268,9 @@ export class PhraseResolver {
 
     const top = scored[0];
     if (!top || top.confidence < this.opts.threshold) {
+      // Layer 3: one word (or a coded multi-word sign) the dictionary has.
+      const d = this.dictionaryCard(canon);
+      if (d) return { kind: 'phrase', card: d, confidence: 1, unreviewed: true };
       return { kind: 'unmatched', text: rawText.trim(), candidates: fingerspellCandidates(rawText) };
     }
 

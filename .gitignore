@@ -67,3 +67,6 @@ ls-live-instance.json.tmp
 
 # Added by Lens Studio (LEAF plugin)
 leaf_plugin_settings.json
+
+# ASL-LEX download cache (tools/dictionary/build_dictionary.py)
+tools/dictionary/.cache/

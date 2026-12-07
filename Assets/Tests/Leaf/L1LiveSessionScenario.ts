@@ -74,12 +74,25 @@ export class L1LiveSessionScenario extends Scenario {
     expect(ui.text("VoiceCaption").indexOf("I like coffee") >= 0).toBe(true);
     ui.c.asr("sign it", true); // or pinch ✓ Sign it / Options → Sign it
     expect(ui.c.heardText()).toBe("");
-    // Any word without a whole sign: offered for fingerspelling, every letter has a picture.
-    expect(ui.c.optionText("ContextButton")).toBe("Fingerspell COFFEE");
-    expect(ui.c.optionText("SpellButton1")).toBe("Fingerspell LIKE");
+    // A sentence with no whole phrase: each word is offered as a whole sign when the
+    // dictionary (ASL-LEX, layer 3) has it, else for fingerspelling.
+    expect(ui.c.optionText("ContextButton")).toBe("Sign COFFEE");
+    expect(ui.c.optionText("SpellButton1")).toBe("Sign LIKE");
     await ui.press("ContextButton");
-    expect(ui.text("BigLetter")).toBe("C");
-    expect(ui.text("StepLabel")).toBe("Letter C");
+    expect(ui.text("GuideTitle")).toBe("Sign: Coffee");
+    expect(ui.text("CardBadge").indexOf("ASL-LEX") >= 0).toBe(true);
+    expect(ui.text("StepLabel")).toBe("COFFEE");
+    expect(ui.isOn("StepPicture")).toBe(true); // hand shape S → the S picture + wireframe
+    await ui.press("ContextButton"); // Done signing
+
+    // A word with no sign anywhere is fingerspelled; every letter has a picture.
+    ui.c.asr("my friend kubo", true);
+    ui.c.asr("sign it", true);
+    expect(ui.c.optionText("ContextButton")).toBe("Sign FRIEND");
+    expect(ui.c.optionText("SpellButton1")).toBe("Fingerspell KUBO");
+    await ui.press("SpellButton1");
+    expect(ui.text("BigLetter")).toBe("K");
+    expect(ui.text("StepLabel")).toBe("Letter K");
     expect(ui.isOn("StepPicture")).toBe(true);
 
     await ui.press("PinButton");

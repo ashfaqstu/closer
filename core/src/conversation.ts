@@ -18,6 +18,7 @@ import { Gate, gateCommand } from './controls';
 import { spell, SpellSequence } from './fingerspell';
 import { CommittedLetter, FrameQuality, LetterBuffer, LetterBufferConfig, LetterObservation, SpellState } from './letterBuffer';
 import { PhraseBank, PhraseCard, PhraseResolver, ResolveOptions } from './phrases';
+import { SignDictionary } from './dictionary';
 import { Command, Earcon, Effect, InputSource, Mode, ResultEvent, ResultStatus, Source } from './types';
 
 export type Phase = 'idle' | 'consent' | 'active' | 'paused' | 'stopped';
@@ -79,6 +80,8 @@ export interface ConversationOptions {
   autoTurn?: boolean;
   letterConfig?: Partial<LetterBufferConfig>;
   resolveOptions?: ResolveOptions;
+  /** Layer 3: whole-word signs from the ASL-LEX dictionary (optional). */
+  dictionary?: SignDictionary;
   maxThread?: number;
   now?: () => number;
 }
@@ -126,7 +129,7 @@ export class Conversation {
     this.now = opts.now || (() => Date.now());
     const resolveOptions: ResolveOptions = { ...(opts.resolveOptions || {}) };
     if (resolveOptions.allowUnreviewed === undefined) resolveOptions.allowUnreviewed = this.demo;
-    this.resolver = new PhraseResolver(opts.bank, resolveOptions);
+    this.resolver = new PhraseResolver(opts.bank, resolveOptions, opts.dictionary || null);
     this.letters = new LetterBuffer(opts.letterConfig || {});
   }
 
@@ -310,6 +313,23 @@ export class Conversation {
     }
     if (this.mode !== 'speech_to_sign') this.setMode('speech_to_sign');
     this.transcript = { text: card.english, isFinal: true };
+    this.presentPhrase(card, 1, card.review.status !== 'reviewed', undefined);
+    this.publish();
+    return { ok: true };
+  }
+
+  /** Whether a word has a whole sign (bank or dictionary, through word forms / synonyms). */
+  canSign(word: string): boolean {
+    return !!this.resolver.signFor(word);
+  }
+
+  /** The wearer picks a word from an unmatched sentence to sign as a whole word. */
+  signWord(word: string): Gate {
+    if (this.phase !== 'active') return this.notActive();
+    const card = this.resolver.signFor(word);
+    if (!card) return { ok: false, reason: 'No sign for that word yet: fingerspell it' };
+    if (this.mode !== 'speech_to_sign') this.setMode('speech_to_sign');
+    this.transcript = { text: word, isFinal: true };
     this.presentPhrase(card, 1, card.review.status !== 'reviewed', undefined);
     this.publish();
     return { ok: true };

@@ -134,27 +134,25 @@ The Lens has two speech paths, chosen by the `useLaptopSpeech` input on the `Sig
 
   *Done when:* Lens Studio's publish check passes.
 
-### D. Sign dictionary, layers 2 and 3 (Ashfaq)
+### D. Sign dictionary (Ashfaq) — layers 1–3 done 7 Dec
 
-Goal: more whole-word signs, without guessing. Resolver order: **phrase bank → word forms / synonyms → dictionary data → fingerspelling** (already works for any word).
+Resolver order (`core/src/phrases.ts`): **(1) phrase bank → (2) word forms / synonyms → (3) ASL-LEX dictionary → fingerspelling**.
 
-- [ ] **D1. Layer 2: word forms and synonyms.**
-  - The bank already has `aliases`. Add base-word handling (plurals, -ing / -ed, contractions) and a synonym table in `core/src/phrases.ts`.
-  - Tests in `core/tests/phrases.test.ts`, then `npm run sync:lens`.
+- [x] **D1. Layer 2: word forms and synonyms.** `core/src/wordForms.ts`:
+  - plurals, -ing / -ed / -er / -ly, irregular verbs ("went" → go);
+  - a synonym table ("mom" → mother, "restroom" → bathroom, "thanks" → thank you).
 
-  *Done when:* "thanks", "names", "helping" and "goodbye!" resolve to the right card.
-- [ ] **D2. Common words.** Add the 30–50 most common conversation words to `core/src/data/phraseBank.ts`: yes / no are already in; add please, sorry, help, water, eat, where, what, good, bad, more, again, wait, understand, learn, deaf, hearing, friend, family, work, home, now, later…
-  - Same fields as the existing entries, all `unreviewed` (badged in the HUD).
-  - If the hand shape matches a letter, label it e.g. "Flat hand (B)" so the picture and wireframe appear.
-
-  *Done when:* each new word shows a card and step 1 in the step pane.
-- [ ] **D3. Layer 3: dictionary import.** Use a published lexical database (ASL-LEX: hand shape, location, movement per sign).
-  - **Check its licence first** and credit it in the README.
-  - Write `tools/dictionary/import.py` to generate `core/src/data/dictionary.ts`, keeping only the fields we show.
-  - The resolver uses it after the bank. Cards from it are badged **DICTIONARY DRAFT**.
-
-  *Done when:* a word not in the bank but in the dictionary (e.g. "coffee") shows a whole-sign card with its parts, the Lens size stays within limits, and the tests pass.
-- [ ] **D4. Review.** Ask a fluent Deaf signer to check the bank and the most-used dictionary cards; switch the reviewed ones to `review.status: 'reviewed'`. *Done when:* the demo phrases show "Reviewed".
+  Used only when the result is a word we have.
+- [x] **D2. Common words.** Covered by layer 3: coffee, water, eat, where, good, friend, family, work, home, now, later… all come from ASL-LEX. The bank stays for whole phrases, names and face markers.
+- [x] **D3. Layer 3: ASL-LEX 2.0.**
+  - `tools/dictionary/build_dictionary.py` downloads `signdata.csv` from OSF (licence CC BY 4.0, credited in README) and generates `core/src/data/aslLex.ts`: 2,280 words, 182 KB.
+  - `core/src/dictionary.ts` turns the coding into plain words (hand shape, where, movement, one or two hands). It adds "(X)" when the hand shape matches one of our letter pictures, so the picture and wireframe appear.
+  - Cards are badged **DICTIONARY DRAFT · ASL-LEX 2.0**. Palm and face aren't in the data and are marked as such.
+  - Single words resolve straight to a card. In a sentence, Options offers **Sign X** for words that have a sign and **Fingerspell X** for the rest.
+  - Tests: `core/tests/dictionary.test.ts` (12 tests) and LEAF L1 (coffee → sign; kubo → fingerspell).
+- [ ] **D4. Review.** Ask a fluent Deaf signer to check the bank and the most-used dictionary cards. Mark reviewed ones `review.status: 'reviewed'`; dictionary wording fixes go in the label tables in `core/src/dictionary.ts`. *Done when:* the demo phrases show "Reviewed".
+- [ ] **D5. Whole sentences.** "I like coffee" currently asks you to pick one word at a time. Next step: turn it into a queue of steps (LIKE sign, then COFFEE sign) in the step pane. That means `Guide` in the controller needs to hold a list of steps, not one sign plus one word. *Done when:* a 3-word sentence plays as three steps.
+- [ ] **D6. Reference media.** ASL-LEX has reference videos at https://osf.io/pa92y/. A short clip or still per sign would fill in the missing palm and face. Check its licence first.
 
 ### E. Finish (both)
 
@@ -170,7 +168,7 @@ Goal: more whole-word signs, without guessing. Resolver order: **phrase bank →
 These are honest constraints, not bugs:
 - **Partner reading covers 11 letters:** A B F I L M R U V W Y. The other letters look too alike to the webcam.
 - **The wearer is coached on all 26 letters.** J and Z show a motion arrow, but the motion itself isn't checked.
-- **Whole signs exist only for the 13-phrase bank**, until D2 and D3 are done. Everything else is fingerspelled.
+- **Whole signs:** the 13-phrase bank plus about 2,280 ASL-LEX words. Their wording is generated from the research coding and needs Deaf review (D4). Palm and face aren't coded. Anything else is fingerspelled.
 - **Laptop speech** (System.Speech) is for testing only and is weak with names. Real speech is AsrModule after sign-in.
 
 ## 5. Debugging tips

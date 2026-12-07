@@ -42,6 +42,8 @@ import {
 } from "../CloserCore/handshape";
 import { CardView, Conversation, Snapshot } from "../CloserCore/conversation";
 import { PHRASE_BANK } from "../CloserCore/data/phraseBank";
+import { ASL_LEX } from "../CloserCore/data/aslLex";
+import { DICTIONARY_CATEGORY, SignDictionary } from "../CloserCore/dictionary";
 import { LIVE_LETTERS, LiveLetterFeed } from "../CloserCore/liveLetters";
 import { Earcon, Effect } from "../CloserCore/types";
 import { RoundedRectangle } from "UIKit.lspkg/Scripts/Visuals/RoundedRectangle/RoundedRectangle";
@@ -472,6 +474,8 @@ export class SignCheckController extends BaseScriptComponent {
       autoTurn: true,
       letterConfig: { supported: LIVE_LETTERS, window: 5, agree: 4 },
       resolveOptions: { allowUnreviewed: true },
+      // Layer 3: whole-word signs from ASL-LEX 2.0 (layer 2, word forms + synonyms, runs inside the resolver).
+      dictionary: new SignDictionary(ASL_LEX),
       now: () => getTime() * 1000,
     });
     this.snap = this.convo.snapshot();
@@ -525,6 +529,10 @@ export class SignCheckController extends BaseScriptComponent {
     this.press("AgreeButton");
     if (screen === "listen") return;
     if (screen === "heard") return void this.heardFinal("I like coffee", 0.42);
+    if (screen === "dict") {
+      this.cal = { d0: 40, x: 0, y: -3.4, s: 2.4 };
+      return void this.convo.signWord("coffee");
+    }
     this.press("SayHello");
     if (screen === "you") return;
     this.press("SayName");
@@ -833,7 +841,12 @@ export class SignCheckController extends BaseScriptComponent {
     return {
       english: capFirst(c.card.english) + (c.name ? " " + c.name.toUpperCase() : ""),
       gloss: "ASL: " + c.card.gloss,
-      badge: c.unreviewed ? "UNREVIEWED DRAFT · awaiting Deaf review" : "Reviewed",
+      badge:
+        c.card.category === DICTIONARY_CATEGORY
+          ? "DICTIONARY DRAFT · ASL-LEX 2.0 · awaiting Deaf review"
+          : c.unreviewed
+            ? "UNREVIEWED DRAFT · awaiting Deaf review"
+            : "Reviewed",
       params: [
         { title: "Hand", text: p.handshape.label },
         { title: "Where", text: p.location.label },
@@ -935,7 +948,7 @@ export class SignCheckController extends BaseScriptComponent {
         return this.contextAction().text;
       case "SpellButton1":
       case "SpellButton2":
-        return `Fingerspell ${(this.candidate(+o.name.slice(-1)) || "").toUpperCase()}`;
+        return this.wordAction(this.candidate(+o.name.slice(-1)) || "");
       case "WordButton":
         return `Word: ${PRACTICE_WORDS[(this.freeWordIndex + 1) % PRACTICE_WORDS.length]}`;
       case "TextSizeButton":
@@ -1206,7 +1219,8 @@ export class SignCheckController extends BaseScriptComponent {
     const c = s.card;
     if (c && c.kind === "unmatched" && c.candidates.length) {
       const w = c.candidates[0];
-      return { text: `Fingerspell ${w.toUpperCase()}`, icon: "Aa", run: () => this.convo.fingerspellWord(w) };
+      const sign = this.convo.canSign(w);
+      return { text: this.wordAction(w), icon: sign ? "“ ”" : "Aa", run: () => this.spellCandidate(0) };
     }
     return { text: "Nice to meet you", icon: "“ ”", run: () => this.convo.choosePhrase("nice-to-meet-you") };
   }
@@ -1217,9 +1231,16 @@ export class SignCheckController extends BaseScriptComponent {
     return c && c.kind === "unmatched" && c.candidates.length > i ? c.candidates[i] : null;
   }
 
+  /** A word from a sentence with no whole match: signed if it has a sign (bank or ASL-LEX), else fingerspelled. */
   private spellCandidate(i: number): void {
     const w = this.candidate(i);
-    if (w) this.convo.fingerspellWord(w);
+    if (!w) return;
+    if (this.convo.canSign(w)) this.convo.signWord(w);
+    else this.convo.fingerspellWord(w);
+  }
+
+  private wordAction(w: string): string {
+    return `${this.convo.canSign(w) ? "Sign" : "Fingerspell"} ${w.toUpperCase()}`;
   }
 
   /**
