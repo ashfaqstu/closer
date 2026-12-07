@@ -669,7 +669,7 @@ export class SignCheckController extends BaseScriptComponent {
 
   private onLaptopSpeech(txt: string): void {
     const b = this.bridge;
-    let d: { seq: number; text: string; conf?: number; pseq: number; partial: string; lvi?: number; levels?: number[] };
+    let d: { seq: number; text: string; live?: string; conf?: number; pseq: number; partial: string; lvi?: number; levels?: number[] };
     try {
       d = JSON.parse(txt);
     } catch (e) {
@@ -698,8 +698,11 @@ export class SignCheckController extends BaseScriptComponent {
       b.pseq = d.pseq;
       if (d.text.trim()) {
         const conf = typeof d.conf === "number" ? d.conf : 1;
-        print(`[Closer] heard (laptop): "${d.text}" (confidence ${conf.toFixed(2)})`);
-        this.heardFinal(d.text, conf);
+        // Keep what the wearer saw live: the recognizer's final often re-decides to a different, shorter phrase.
+        const live = typeof d.live === "string" ? d.live : getTime() - this.partialAt < 3 ? this.partialText : "";
+        const said = this.pickSaid(d.text, live);
+        print(`[Closer] heard (laptop): final "${d.text}", live "${live}" → "${said}" (confidence ${conf.toFixed(2)})`);
+        this.heardFinal(said, said === d.text ? conf : Math.max(conf, 0.5));
       }
     } else if (d.pseq > b.pseq) {
       b.pseq = d.pseq;
@@ -2047,6 +2050,16 @@ export class SignCheckController extends BaseScriptComponent {
     print(`[Closer] heard, waiting for confirm: "${this.heard.text}"`);
     this.play(SFX.letter);
     this.render();
+  }
+
+  /** Final vs the live caption: commands come from the final; otherwise the live text wins unless the final says more. */
+  private pickSaid(final: string, live: string): string {
+    const f = norm(final), l = norm(live);
+    if (!l || l === f) return final;
+    const cmd = (t: string) => VOICE_TURN.indexOf(t) !== -1 || VOICE_NEXT.indexOf(t) !== -1 || VOICE_CONFIRM.indexOf(t) !== -1 || VOICE_REDO.indexOf(t) !== -1;
+    if (cmd(f)) return final;
+    const words = (t: string) => (t ? t.split(" ").length : 0);
+    return words(f) > words(l) ? final : live.trim();
   }
 
   /** Words as they are being said: shown live in the caption, never acted on. */
