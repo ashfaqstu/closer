@@ -258,4 +258,9 @@ Packages/**/*.worldmesh !filter !diff !merge text eol=lf linguist-language=yaml 
 *.jpg binary
 *.glb binary
 *.mp4 binary
-* !text !filter !merge !diff
+
+# Closer: this project does NOT use Git LFS (the assets are small, and GitHub's LFS budget blocked pushes).
+# Keep these lines AFTER Lens Studio's generated block above: later lines win, so files stay normal git
+# files even when Lens Studio rewrites its block. Binary files are still detected and never converted.
+Assets/**/* !filter !diff !merge
+Packages/**/* !filter !diff !merge
